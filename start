@@ -1,0 +1,170 @@
+#!/bin/bash
+
+# ============================================================
+# Members Chor Bot - Start Script (FIXED)
+# ============================================================
+
+set -e
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+VENV_DIR=".venv"
+BOT_FILE="chor.py"
+LOG_FILE="bot.log"
+PID_FILE="bot.pid"
+
+echo -e "${BLUE}========================================${NC}"
+echo -e "${BLUE}  Starting Members Chor Bot${NC}"
+echo -e "${BLUE}========================================${NC}"
+
+# ============================================================
+# Step 1: Kill ALL old processes first
+# ============================================================
+echo -e "\n${YELLOW}[1/7] Killing old processes...${NC}"
+
+# Kill by PID file
+if [ -f "$PID_FILE" ]; then
+    OLD_PID=$(cat "$PID_FILE" 2>/dev/null || echo "")
+    if [ -n "$OLD_PID" ] && ps -p "$OLD_PID" > /dev/null 2>&1; then
+        echo -e "${BLUE}Killing PID $OLD_PID...${NC}"
+        kill -9 "$OLD_PID" 2>/dev/null || true
+        sleep 1
+    fi
+    rm -f "$PID_FILE"
+fi
+
+# Kill ALL python processes related to bot
+pkill -9 -f "python.*chor.py" 2>/dev/null || true
+pkill -9 -f "python3.*chor.py" 2>/dev/null || true
+pkill -9 -f "pyrogram" 2>/dev/null || true
+pkill -9 -f "telethon" 2>/dev/null || true
+
+# Kill screen sessions
+screen -ls 2>/dev/null | grep -o '[0-9]*\.bot' | while read session; do
+    screen -X -S "$session" quit 2>/dev/null || true
+done
+
+echo -e "${GREEN}✓ Old processes killed${NC}"
+
+# ============================================================
+# Step 2: Check Python
+# ============================================================
+echo -e "\n${YELLOW}[2/7] Checking Python...${NC}"
+
+if ! command -v python3 &> /dev/null; then
+    echo -e "${RED}ERROR: python3 not found!${NC}"
+    exit 1
+fi
+
+PYTHON_VERSION=$(python3 --version 2>&1)
+echo -e "${GREEN}✓ $PYTHON_VERSION${NC}"
+
+# ============================================================
+# Step 3: Create Virtual Environment
+# ============================================================
+echo -e "\n${YELLOW}[3/7] Setting up virtual environment...${NC}"
+
+if [ -d "$VENV_DIR" ]; then
+    echo -e "${GREEN}✓ venv exists${NC}"
+else
+    echo -e "${BLUE}Creating venv...${NC}"
+    python3 -m venv "$VENV_DIR"
+    echo -e "${GREEN}✓ venv created${NC}"
+fi
+
+# ============================================================
+# Step 4: Install Requirements (FIXED - use python3 -m pip)
+# ============================================================
+echo -e "\n${YELLOW}[4/7] Installing requirements...${NC}"
+
+# Use venv python directly
+VENV_PYTHON="$VENV_DIR/bin/python3"
+VENV_PIP="$VENV_DIR/bin/pip3"
+
+if [ ! -f "$VENV_PYTHON" ]; then
+    echo -e "${RED}ERROR: venv python not found!${NC}"
+    exit 1
+fi
+
+# Upgrade pip
+echo -e "${BLUE}Upgrading pip...${NC}"
+"$VENV_PYTHON" -m pip install --upgrade pip
+
+# Install telethon
+echo -e "${BLUE}Installing telethon...${NC}"
+"$VENV_PYTHON" -m pip install telethon
+
+echo -e "${GREEN}✓ Requirements installed${NC}"
+
+# ============================================================
+# Step 5: Clean old files
+# ============================================================
+echo -e "\n${YELLOW}[5/7] Cleaning old files...${NC}"
+
+rm -f *.session
+rm -f *.session-journal
+rm -f "$LOG_FILE"
+
+echo -e "${GREEN}✓ Cleaned${NC}"
+
+# ============================================================
+# Step 6: Verify chor.py exists
+# ============================================================
+echo -e "\n${YELLOW}[6/7] Checking chor.py...${NC}"
+
+if [ ! -f "$BOT_FILE" ]; then
+    echo -e "${RED}ERROR: chor.py not found!${NC}"
+    exit 1
+fi
+
+# Check if chor.py has telethon (not pyrogram)
+if grep -q "pyrogram" "$BOT_FILE"; then
+    echo -e "${RED}WARNING: chor.py contains 'pyrogram' - old code detected!${NC}"
+    echo -e "${RED}Please update chor.py with the new Telethon code!${NC}"
+fi
+
+if grep -q "telethon" "$BOT_FILE"; then
+    echo -e "${GREEN}✓ chor.py has Telethon code${NC}"
+else
+    echo -e "${RED}WARNING: chor.py does not contain 'telethon'!${NC}"
+fi
+
+echo -e "${GREEN}✓ chor.py found${NC}"
+
+# ============================================================
+# Step 7: Start Bot (FIXED - use venv python)
+# ============================================================
+echo -e "\n${YELLOW}[7/7] Starting bot...${NC}"
+
+mkdir -p logs
+
+# Use venv python to run bot
+nohup "$VENV_PYTHON" "$BOT_FILE" > "logs/$LOG_FILE" 2>&1 &
+NEW_PID=$!
+
+echo "$NEW_PID" > "$PID_FILE"
+
+sleep 3
+
+if ps -p "$NEW_PID" > /dev/null 2>&1; then
+    echo -e "${GREEN}✓ Bot started! PID: $NEW_PID${NC}"
+else
+    echo -e "${RED}ERROR: Bot failed to start!${NC}"
+    echo -e "${RED}Check logs/$LOG_FILE${NC}"
+    rm -f "$PID_FILE"
+    exit 1
+fi
+
+echo -e "\n${BLUE}========================================${NC}"
+echo -e "${GREEN}  Bot is RUNNING!${NC}"
+echo -e "${BLUE}========================================${NC}"
+echo -e "\n${YELLOW}Commands:${NC}"
+echo -e "  ${BLUE}tail -f logs/$LOG_FILE${NC}  - View logs"
+echo -e "  ${BLUE}cat $PID_FILE${NC}         - Check PID"
+echo -e "  ${BLUE}bash stop.sh${NC}          - Stop bot"
+echo -e "  ${BLUE}bash start.sh${NC}         - Restart"
+echo -e "\n${GREEN}Done!${NC}\n"

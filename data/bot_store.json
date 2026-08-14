@@ -1,0 +1,545 @@
+{
+  "approved": [
+    1211354021,
+    6342404227,
+    8015937475,
+    8277628294,
+    8953644381
+  ],
+  "accounts": {
+    "1211354021": {
+      "+918826627393": "1BVtsOLQBu4uLv5SJyxdQc3sr3z_Xox0fB-E5yf_kp2UwJnazwzxHNOzaIVRuedhID6WKoIKvbo9GiYpBDcMTIJ9LD12mjlCD9B-xbg1KLDtCjTEJsgtG8yDMtkRbor03J0GksQiUDqmtkvFY8s5-6Yek8Ft_VtP6vzGLb7CVfvxpLoMs57WcbLEBRB6f2FLmseczizCz227UPZc6gJvNvi-UIDjbCZRsTDF8uwsQYXS4zFLTVYP0g_l_ZBB0NMsh_sROd7Ayc67htrZtxWHgn-Pxv_Dg-C2Zv-Anx0MDTgDWymPF9BDGE12Mn71BsBJjoZW178LhjnKFrpxXCT_qwDroksus7_E="
+    },
+    "8953644381": {
+      "+916396990731": "1BVtsOLQBuz69BRSivryoes5Fat1z9s65k6pH71zew_fETcemYs558BlxGPoqPPwOE1yEhIe2yXrmR_w31AC759GCvrxBGPqJM6vzembU9KK2plRSxSr682IrxAF8gY-9u0TtOS_ApE4m0mrwP616OiKPMwJGOy7zGMzm9eZWGHFy49du4fUwauMfve-ZYpaP3utXxZa9l5mptip562M_VcnknqN1a6UrMrIsp0HN9MblJ2AfTusjweIewgSWp3VU7MfVsL_QbSKl7cp6k0oNYJwr-cq-AllZaGj4WtucC0jSiRMouNQ74ol4bbUYiWCs-i0LDkZU0QNmUkski-ctVElpk-ApXhQ=",
+      "+917892572252": "1BVtsOLQBu33CiTn39be_lJxfZPGqN9utpKdfOMTMpuO3pFcMpcm19aRQ3bVwzDIiEZAQfWv9jSlX4wgLauTbExRsha22tuoNOBxdG6MzUEg8PotNjwwuCr-ShiKV0GdiaaJ-yrHFw9G9xLsQIXbtJO676C_3sGQ82qB0Rt8hV7elLxajO05qdQYNzrGb6pkXXDhK8YRkScWgzocMAIqrlmfGmjD7IYCeccOVicoHgTE_gf3s4YMvafz8n-PmReYJe_1cGNVGQQKyYOCPfswLnwwxd3qrW2AKrws8yhsa1Z-bBkKITuPZzsIjj_P_ZQI5TFFwoSg5TmUtgR9PgPyQQwLRy6t8JcY=",
+      "+918154957599": "1BVtsOLQBu6O4ScqPgDqPPK6Dl_SYhwz1_OmXiN2-jJXBSBYsSE1vyjNs42C-JDbFAM5RllwhKKAIUDhovMiVyAY6mSxMl8MfpZqCJosO7LGDhefK0cq7gyO4JtddGXW8KPVhmMPueeqahT-29uT0BFjy_-Q0mThj7RW8EBS2Vzhrz0E61pUArcbFNauyS-t0iZ0QV30NeAf8cxUUv8VZE7u8uxpjbl4sc80c1zEXSS-0UM9d8sJFzvNh7Ggy7h91tbteGa7CiaLgu8LVbYNtddIidWrqp0JgS_gzJt5CN53Xe6JX1rDi_Si82Ec1QTLerHGwXfZoVZpZfeOzSLJxpiAUE3ywbug=",
+      "+12076145689": "1AZWarzkBuw27NuhIAIGXuW6wuP9kxxJ8SbH7HCH3ID8XH1Fc0yip9uUPwqS6wlsxoOtwZfU8_OjWMySgoK51IqLL2ken1k9qMVdDTBWbIzNmIvnMje9WPGO5o8CcdhW7ljrl-Uwthg2dSFSOLVIkiYMqdehaNgwbw8FKlML8M7eGN3fd9zlWE8QHjL7kuOrPZeMG_tUJdcTjWxHk7fN7Tp7QV8RAwJuzbGys9fAvCn7TPLasacSi9t2dYXuE86xdqVoQMcXjnzOgblUBrwd19nRw8dHAXSbysTpaSK4laIKXeI9uTQmaG_z8SZvOEQiTT4ssxt2VSzhEChmGq7Xw65CjEGJPcjs="
+    }
+  },
+  "2fa": {
+    "1211354021|+918826627393": "kavya@200622",
+    "8953644381|+916396990731": "2401",
+    "8953644381|+917892572252": "2401",
+    "8953644381|+918154957599": "2401",
+    "8953644381|+12076145689": "10"
+  },
+  "otp": {},
+  "channels": {
+    "1211354021": {
+      "-1002257828809": {
+        "target": "-1002257828809",
+        "title": "EARN WITH AKASH",
+        "resolved_id": 2257828809,
+        "added_at": "2026-08-01T17:38:44.667929"
+      },
+      "-1004431135497": {
+        "target": "-1004431135497",
+        "title": "\ud835\ude3c\ud835\ude4d\ud835\ude3c\ud835\ude51\ud835\ude51/\ud835\ude51\ud835\ude44\ud835\ude4b \ud835\ude4b\ud835\ude4d\ud835\ude40\ud835\ude3f\ud835\ude44\ud835\ude3e\ud835\ude4f\ud835\ude44\ud835\ude4a\ud835\ude49 \ud83e\udd77",
+        "resolved_id": 4431135497,
+        "added_at": "2026-08-01T17:45:38.536442"
+      },
+      "-1002252007394": {
+        "target": "-1002252007394",
+        "title": "\ud835\udc0e\ud835\udc05\ud835\udc05\ud835\udc08\ud835\udc02\ud835\udc08\ud835\udc00\ud835\udc0b \ud835\udc0d\ud835\udc14\ud835\udc0c\ud835\udc01\ud835\udc04\ud835\udc11 \ud835\udc0f\ud835\udc11\ud835\udc04\ud835\udc03\ud835\udc08\ud835\udc02\ud835\udc13\ud835\udc08\ud835\udc0e\ud835\udc0d",
+        "resolved_id": 2252007394,
+        "added_at": "2026-08-02T03:13:17.962908"
+      },
+      "-1003819235189": {
+        "target": "-1003819235189",
+        "title": "\ud835\udc0b\ud835\udc14\ud835\udc02\ud835\udc0a\ud835\udc18 \ud835\udc0f\ud835\udc11\ud835\udc04\ud835\udc03\ud835\udc08\ud835\udc02\ud835\udc13\ud835\udc0e\ud835\udc11",
+        "resolved_id": 3819235189,
+        "added_at": "2026-08-02T03:33:22.524825"
+      },
+      "-1002758045971": {
+        "target": "-1002758045971",
+        "title": "\ud835\udc15\ud835\udc08\ud835\udc0f \ud835\udc0d\ud835\udc14\ud835\udc0c\ud835\udc01\ud835\udc00\ud835\udc11 \ud835\udc0f\ud835\udc11\ud835\udc04\ud835\udc03\ud835\udc08\ud835\udc02\ud835\udc13\ud835\udc08\ud835\udc0e\ud835\udc0d \ud83e\udd73",
+        "resolved_id": 2758045971,
+        "added_at": "2026-08-02T15:18:58.101485"
+      },
+      "-1002186427033": {
+        "target": "-1002186427033",
+        "title": "\ud835\uddda\ud835\uddd4\ud835\udde0\ud835\uddd8\ud835\udde5 \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc \ud835\udde2\ud835\udde1 \ud835\udde7\ud835\udde2\ud835\udde3",
+        "resolved_id": 2186427033,
+        "added_at": "2026-08-03T14:43:21.749907"
+      },
+      "https___t_me_AGENTWITHREE": {
+        "target": "https://t.me/AGENTWITHREE",
+        "title": "\ud835\uddd4\ud835\uddda\ud835\uddd8\ud835\udde1\ud835\udde7 \ud835\uddea\ud835\udddc\ud835\udde7\ud835\udddb \ud835\udde5\ud835\uddd8\ud835\uddd8",
+        "resolved_id": 3873678239,
+        "added_at": "2026-08-04T19:21:06.538779"
+      },
+      "https___t_me__4EbOWjXovnY4ZGM9": {
+        "target": "https://t.me/+4EbOWjXovnY4ZGM9",
+        "title": "\ud835\udde6\ud835\udde8\ud835\udde5\ud835\uddd8\ud835\udde6\ud835\udddb\ud835\udde2\ud835\udde7 \ud835\uddd5\ud835\uddec \ud835\uddd7\ud835\uddd4\ud835\uddde\ud835\udde6\ud835\udddb",
+        "resolved_id": 2398900685,
+        "added_at": "2026-08-04T19:22:47.166952"
+      },
+      "-1004410107069": {
+        "target": "-1004410107069",
+        "title": "\ud835\udddf\ud835\udddc\ud835\udddf\ud835\udde5\ud835\udde2\ud835\uddd5\ud835\udde2\ud835\udde7 \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc\ud835\uddec\ud835\uddd4 \ud83d\udd1d",
+        "resolved_id": 4410107069,
+        "added_at": "2026-08-05T15:29:43.035560"
+      },
+      "-1004374194935": {
+        "target": "-1004374194935",
+        "title": "ASHU \u2764\ufe0f\u200d\ud83d\udd25",
+        "resolved_id": 4374194935,
+        "added_at": "2026-08-11T05:56:01.748723"
+      },
+      "-1003943679375": {
+        "target": "-1003943679375",
+        "title": "\ud835\udde7\ud835\udddb\ud835\uddd4\ud835\udde5\ud835\uddd4 \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc \ud83e\udd77",
+        "resolved_id": 3943679375,
+        "added_at": "2026-08-07T16:16:42.642703"
+      },
+      "https___t_me___5hqhra3EWc4YmU1": {
+        "target": "https://t.me/+_5hqhra3EWc4YmU1",
+        "title": "\ud835\ude4f\ud835\ude40\ud835\ude3c\ud835\ude48 \ud835\ude3d\ud835\ude3c\ud835\ude3d\ud835\ude3c\u2122\ud835\ude3c\ud835\ude42\ud835\ude40\ud835\ude49\ud835\ude4f\ud835\ude4e \ud83c\udfc6",
+        "resolved_id": 2457371153,
+        "added_at": "2026-08-07T20:44:29.521196"
+      },
+      "-1003720126431": {
+        "target": "-1003720126431",
+        "title": "\ud835\ude42\ud835\ude50\ud835\ude3f\ud835\ude3f\ud835\ude50 \ud835\ude3d\ud835\ude43\ud835\ude3c\ud835\ude44\ud835\ude54\ud835\ude3c \ud83d\udc51",
+        "resolved_id": 3720126431,
+        "added_at": "2026-08-08T04:40:16.480114"
+      },
+      "-1003918901585": {
+        "target": "-1003918901585",
+        "title": "\ud835\udde0\ud835\udde2\ud835\udde1\ud835\udde8 \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc \ud835\udde1\ud835\udde8\ud835\udde0\ud835\uddd5\ud835\uddd8\ud835\udde5 \ud835\uddde\ud835\udddc\ud835\udde1\ud835\uddda",
+        "resolved_id": 3918901585,
+        "added_at": "2026-08-09T05:01:23.541088"
+      },
+      "-1002148993643": {
+        "target": "-1002148993643",
+        "title": "\ud835\ude40\ud835\ude3c\ud835\ude4d\ud835\ude49 \ud835\ude52\ud835\ude44\ud835\ude4f\ud835\ude43 \ud835\ude54\ud835\ude3c\ud835\ude4e\ud835\ude43",
+        "resolved_id": 2148993643,
+        "added_at": "2026-08-12T16:25:52.660596"
+      },
+      "-1002164620042": {
+        "target": "-1002164620042",
+        "title": "AMAN KHONJAPURI OG \ud83d\udcb8",
+        "resolved_id": 2164620042,
+        "added_at": "2026-08-13T07:29:17.243870"
+      },
+      "-1003770177458": {
+        "target": "-1003770177458",
+        "title": "BADSHAH COMMUNITY\ud83d\udd1d",
+        "resolved_id": 3770177458,
+        "added_at": "2026-08-13T07:36:21.235744"
+      },
+      "-1004414050186": {
+        "target": "-1004414050186",
+        "title": "\ud835\uddde\ud835\uddd4\ud835\udddf\ud835\uddd4\ud835\uddde\ud835\uddd4\ud835\uddd4\ud835\udde5 \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc\ud83d\uddff",
+        "resolved_id": 4414050186,
+        "added_at": "2026-08-13T10:46:35.233860"
+      }
+    },
+    "8953644381": {
+      "-1003856129488": {
+        "target": "-1003856129488",
+        "title": "\ud835\ude4b\ud835\ude4d\ud835\ude3c\ud835\ude3d\ud835\ude43\ud835\ude3c\ud835\ude4f \ud835\ude3c\ud835\ude4d\ud835\ude48\ud835\ude54 \ud83d\udd25\ud83e\udd11",
+        "resolved_id": 3856129488,
+        "added_at": "2026-08-13T06:16:17.360459"
+      },
+      "-1003783266449": {
+        "target": "-1003783266449",
+        "title": "\ud835\udde6\ud835\udddc\ud835\uddd7\ud835\uddd7\ud835\udddb\ud835\uddd4\ud835\udde5\ud835\udde7\ud835\udddb \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc\ud835\uddec\ud835\uddd4 \ud83d\udcb8",
+        "resolved_id": 3783266449,
+        "added_at": "2026-08-13T06:21:10.949719"
+      },
+      "-1003999197021": {
+        "target": "-1003999197021",
+        "title": "\ud835\udde7\ud835\udddc\ud835\udddd\ud835\uddd4\ud835\udde5\ud835\uddd4 \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc\ud835\uddec\ud835\uddd4 \ud83d\udd25",
+        "resolved_id": 3999197021,
+        "added_at": "2026-08-13T06:22:18.080804"
+      },
+      "-1004452907749": {
+        "target": "-1004452907749",
+        "title": "\ud835\ude4e\ud835\ude52\ud835\ude3c\ud835\ude42\ud835\ude42\ud835\ude54 \ud835\ude4e\ud835\ude44\ud835\ude49\ud835\ude42\ud835\ude43",
+        "resolved_id": 4452907749,
+        "added_at": "2026-08-13T06:22:53.262243"
+      },
+      "-1003708593401": {
+        "target": "-1003708593401",
+        "title": "\ud835\ude42\ud835\ude67\ud835\ude64\ud835\ude6c \ud835\ude52\ud835\ude5e\ud835\ude69\ud835\ude5d \ud835\ude48\ud835\ude40",
+        "resolved_id": 3708593401,
+        "added_at": "2026-08-13T06:24:48.448989"
+      },
+      "-1002257828809": {
+        "target": "-1002257828809",
+        "title": "EARN WITH AKASH",
+        "resolved_id": 2257828809,
+        "added_at": "2026-08-13T06:25:05.413807"
+      },
+      "-1002345659569": {
+        "target": "-1002345659569",
+        "title": "\ud835\udc0a\ud835\udc22\ud835\udc27\ud835\udc20 \ud835\udc0a\ud835\udc1a\ud835\udc2b\ud835\udc2d\ud835\udc22\ud835\udc24 \ud83d\udcb8",
+        "resolved_id": 2345659569,
+        "added_at": "2026-08-13T06:25:22.282764"
+      },
+      "-1004257992343": {
+        "target": "-1004257992343",
+        "title": "EARN WITH SOHIL",
+        "resolved_id": 4257992343,
+        "added_at": "2026-08-13T06:25:36.687513"
+      },
+      "-1003932002031": {
+        "target": "-1003932002031",
+        "title": "\ud835\ude42\ud835\ude67\ud835\ude64\ud835\ude6c \ud835\ude52\ud835\ude5e\ud835\ude69\ud835\ude5d \ud835\ude4d\ud835\ude56\ud835\ude5d\ud835\ude5e",
+        "resolved_id": 3932002031,
+        "added_at": "2026-08-13T06:25:59.587113"
+      },
+      "-1003720126431": {
+        "target": "-1003720126431",
+        "title": "\ud835\ude42\ud835\ude50\ud835\ude3f\ud835\ude3f\ud835\ude50 \ud835\ude3d\ud835\ude43\ud835\ude3c\ud835\ude44\ud835\ude54\ud835\ude3c \ud83d\udc51",
+        "resolved_id": 3720126431,
+        "added_at": "2026-08-13T06:26:18.248709"
+      },
+      "-1003900727764": {
+        "target": "-1003900727764",
+        "title": "!! \ud835\udc18\ud835\udc00\ud835\udc00\ud835\udc11 \ud835\udc0d\ud835\udc0e\ud835\udc01\ud835\udc08\ud835\udc0d !!",
+        "resolved_id": 3900727764,
+        "added_at": "2026-08-13T07:13:44.469861"
+      },
+      "-1002045893487": {
+        "target": "-1002045893487",
+        "title": "\ud835\udc01\ud835\udc08\ud835\udc06 \ud835\udc0f\ud835\udc11\ud835\udc0e\ud835\udc05\ud835\udc08\ud835\udc13 \ud835\udc01\ud835\udc18 \ud835\udc09\ud835\udc00\ud835\udc08\ud835\udc0d\ud835\udc18 \ud83d\ude0e",
+        "resolved_id": 2045893487,
+        "added_at": "2026-08-13T06:27:03.663949"
+      },
+      "-1002602895048": {
+        "target": "-1002602895048",
+        "title": "O\u0274\u029f\u028f N\u1d1c\u1d0d\u0299\u1d07\u0280 S\u1d1c\u0280s\u029c\u1d0f\u1d1b \ud83d\udc51",
+        "resolved_id": 2602895048,
+        "added_at": "2026-08-13T06:28:02.350004"
+      },
+      "-1003891800939": {
+        "target": "-1003891800939",
+        "title": "\ud835\udde0\ud835\udde2\ud835\udde1\ud835\udde8 \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc \ud835\udde1\ud835\udde8\ud835\udde0\ud835\uddd5\ud835\uddd8\ud835\udde5 \ud835\uddde\ud835\udddc\ud835\udde1\ud835\uddda",
+        "resolved_id": 3891800939,
+        "added_at": "2026-08-13T06:28:22.429440"
+      },
+      "-1003945814164": {
+        "target": "-1003945814164",
+        "title": "!! \ud835\udc15\ud835\udc08\ud835\udc0f \ud835\udc02\ud835\udc07\ud835\udc00\ud835\udc0d\ud835\udc0d\ud835\udc04\ud835\udc0b !!",
+        "resolved_id": 3945814164,
+        "added_at": "2026-08-13T06:40:22.773782"
+      },
+      "-1004413133804": {
+        "target": "-1004413133804",
+        "title": "BIG PROFIT",
+        "resolved_id": 4413133804,
+        "added_at": "2026-08-13T07:20:16.353876"
+      },
+      "-1002476319751": {
+        "target": "-1002476319751",
+        "title": "\ud835\ude54\ud835\ude3c\ud835\ude3c\ud835\ude4d \ud835\ude52\ud835\ude44\ud835\ude49 \ud835\ude4a\ud835\ude41\ud835\ude41\ud835\ude44\ud835\ude3e\ud835\ude44\ud835\ude3c\ud835\ude47 \ud83d\ude80",
+        "resolved_id": 2476319751,
+        "added_at": "2026-08-13T07:27:43.057825"
+      },
+      "-1004366801965": {
+        "target": "-1004366801965",
+        "title": "Ankit Big Mouth\ud83d\udcb0",
+        "resolved_id": 4366801965,
+        "added_at": "2026-08-13T07:37:09.532523"
+      },
+      "-1003543333637": {
+        "target": "-1003543333637",
+        "title": "SALMAN ARMY\ud83d\udcb8",
+        "resolved_id": 3543333637,
+        "added_at": "2026-08-13T07:42:47.052737"
+      },
+      "-1002325668162": {
+        "target": "-1002325668162",
+        "title": "\ud835\uddda\ud835\udde2\ud835\uddd7 \ud835\uddda\ud835\uddd4\ud835\udde0\ud835\uddd8 \ud835\udde5\ud835\uddd4\ud835\udddd \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc\ud835\uddec\ud835\uddd4 \ud83d\udcca",
+        "resolved_id": 2325668162,
+        "added_at": "2026-08-13T07:48:32.528469"
+      },
+      "-1003989091137": {
+        "target": "-1003989091137",
+        "title": "Trilok Paisa \ud83d\udcb5",
+        "resolved_id": 3989091137,
+        "added_at": "2026-08-13T08:01:54.111023"
+      },
+      "-1002333430444": {
+        "target": "-1002333430444",
+        "title": "PRK RIMUUU POWER",
+        "resolved_id": 2333430444,
+        "added_at": "2026-08-13T08:30:44.911635"
+      },
+      "-1003937453290": {
+        "target": "-1003937453290",
+        "title": "\ud835\ude3c\ud835\ude4d\ud835\ude4e\ud835\ude43 \ud835\ude53 \ud835\ude54\ud835\ude3c\ud835\ude3c\ud835\ude4d \ud835\ude52\ud835\ude44\ud835\ude49\ud83d\udd25",
+        "resolved_id": 3937453290,
+        "added_at": "2026-08-13T08:34:36.281550"
+      },
+      "-1003711697757": {
+        "target": "-1003711697757",
+        "title": "\ud835\udc00\ud835\udc09\ud835\udc09\ud835\udc14 \ud835\udc01\ud835\udc07\ud835\udc00\ud835\udc08\ud83d\udcca",
+        "resolved_id": 3711697757,
+        "added_at": "2026-08-13T08:40:43.322560"
+      },
+      "-1004369658882": {
+        "target": "-1004369658882",
+        "title": "\ud835\ude51\ud835\ude44\ud835\ude4d\ud835\ude40\ud835\ude3c\ud835\ude49 \ud835\ude53 \ud835\ude54\ud835\ude3c\ud835\ude3c\ud835\ude4d \ud835\ude52\ud835\ude44\ud835\ude49 \ud83d\udd25",
+        "resolved_id": 4369658882,
+        "added_at": "2026-08-13T08:58:39.658347"
+      },
+      "-1003514329629": {
+        "target": "-1003514329629",
+        "title": "\ud835\udc04\ud835\udc00\ud835\udc11\ud835\udc0d \ud835\udc16\ud835\udc08\ud835\udc13\ud835\udc07 \ud835\udc07\ud835\udc00\ud835\udc02\ud835\udc0a\ud835\udc08\ud835\udc08",
+        "resolved_id": 3514329629,
+        "added_at": "2026-08-13T09:10:22.152680"
+      },
+      "-1002142831005": {
+        "target": "-1002142831005",
+        "title": "Minato Predictor\ud83d\ude80",
+        "resolved_id": 2142831005,
+        "added_at": "2026-08-13T10:07:00.617802"
+      },
+      "-1004363467183": {
+        "target": "-1004363467183",
+        "title": "SANTOSH BHAU\ud83e\udd77\ud83d\udca5",
+        "resolved_id": 4363467183,
+        "added_at": "2026-08-13T10:31:13.664575"
+      },
+      "-1004302692910": {
+        "target": "-1004302692910",
+        "title": "TUSHAR BHAIYA\u2764\ufe0f\u200d\ud83d\udd25\u26a1\ufe0f",
+        "resolved_id": 4302692910,
+        "added_at": "2026-08-13T10:32:56.762707"
+      },
+      "-1004449537105": {
+        "target": "-1004449537105",
+        "title": "\ud835\ude4e\ud835\ude50\ud835\ude49\ud835\ude44\ud835\ude47 \ud835\ude3f\ud835\ude3c \ud835\ude4b\ud835\ude3c\ud835\ude49\ud835\ude40\ud835\ude47 \ud83e\udec6",
+        "resolved_id": 4449537105,
+        "added_at": "2026-08-13T15:08:33.993476"
+      },
+      "-1004295012793": {
+        "target": "-1004295012793",
+        "title": "\ud835\udd38\ud835\udd4a\u210d\ud835\udd40\ud835\udd4a\u210d~\ud835\udd39\u210d\ud835\udd38\ud835\udd40",
+        "resolved_id": 4295012793,
+        "added_at": "2026-08-13T11:32:08.213594"
+      },
+      "-1001979762366": {
+        "target": "-1001979762366",
+        "title": "\ud835\udddf\ud835\udde2\ud835\udde2\ud835\udde7\ud835\uddd8\ud835\udde5\ud835\uddd4 ~ \ud835\uddd4\ud835\udde5\ud835\udde0\ud835\uddec",
+        "resolved_id": 1979762366,
+        "added_at": "2026-08-13T12:03:53.294275"
+      },
+      "-1004212281643": {
+        "target": "-1004212281643",
+        "title": "AADITYAxVIP\ud83d\udcb0",
+        "resolved_id": 4212281643,
+        "added_at": "2026-08-13T14:05:39.573507"
+      },
+      "-1002075732793": {
+        "target": "-1002075732793",
+        "title": "\ud835\udc19\ud835\udc00\ud835\udc02\ud835\udc0a \ud835\udc01\ud835\udc03\ud835\udc06!!",
+        "resolved_id": 2075732793,
+        "added_at": "2026-08-13T15:08:03.951133"
+      },
+      "-1001863798859": {
+        "target": "-1001863798859",
+        "title": "\ud835\ude48\ud835\ude67 \ud835\ude51\ud835\ude5e\ud835\ude6b\ud835\ude5a\ud835\ude60 \ud835\udc7a\ud835\udc7c\ud835\udc79\ud835\udc6c\ud835\udc7a\ud835\udc6f\ud835\udc76\ud835\udc7b",
+        "resolved_id": 1863798859,
+        "added_at": "2026-08-13T15:11:54.130582"
+      },
+      "-1002240937485": {
+        "target": "-1002240937485",
+        "title": "\ud835\ude4d\ud835\ude4a\ud835\ude52\ud835\ude4e\ud835\ude3c\ud835\ude49 \ud835\ude3c\ud835\ude4d\ud835\ude48\ud835\ude54\ud83d\ude80",
+        "resolved_id": 2240937485,
+        "added_at": "2026-08-14T05:51:28.898381"
+      },
+      "-1002348788350": {
+        "target": "-1002348788350",
+        "title": "RENOX VIP SIGNALS",
+        "resolved_id": 2348788350,
+        "added_at": "2026-08-13T15:18:55.840669"
+      },
+      "-1003536652634": {
+        "target": "-1003536652634",
+        "title": "\ud835\udc11\ud835\udc00\ud835\udc09\ud835\udc00 \ud835\udc18\ud835\udc00\ud835\udc00\ud835\udc11\ud835\udc16\ud835\udc08\ud835\udc0d\ud83d\udd31",
+        "resolved_id": 3536652634,
+        "added_at": "2026-08-13T15:19:24.964084"
+      },
+      "-1003507194773": {
+        "target": "-1003507194773",
+        "title": "\ud835\udc15\ud835\udc08\ud835\udc0f \ud835\udc0a\ud835\udc08\ud835\udc0d\ud835\udc06 \ud835\udc0f\ud835\udc11\ud835\udc04\ud835\udc03\ud835\udc08\ud835\udc02\ud835\udc13\ud835\udc08\ud835\udc0e\ud835\udc0d",
+        "resolved_id": 3507194773,
+        "added_at": "2026-08-14T03:31:18.548276"
+      },
+      "-1004309353246": {
+        "target": "-1004309353246",
+        "title": "Jeet Bhaiya \ud83d\udd25",
+        "resolved_id": 4309353246,
+        "added_at": "2026-08-14T03:55:40.008228"
+      },
+      "-1003856340268": {
+        "target": "-1003856340268",
+        "title": "Mujassim Bhaiya \ud83e\udd77\ud83d\udca5",
+        "resolved_id": 3856340268,
+        "added_at": "2026-08-14T03:55:54.942564"
+      },
+      "-1004377335761": {
+        "target": "-1004377335761",
+        "title": "BHAAI SA KA SYSTUM",
+        "resolved_id": 4377335761,
+        "added_at": "2026-08-14T04:03:35.355129"
+      },
+      "-1003561125744": {
+        "target": "-1003561125744",
+        "title": "\ud835\ude4f\ud835\ude50\ud835\ude4e\ud835\ude43\ud835\ude3c\ud835\ude4d \ud835\ude49\ud835\ude50\ud835\ude48\ud835\ude3d\ud835\ude40\ud835\ude4d \ud835\ude4e\ud835\ude50\ud835\ude4d\ud835\ude40\ud835\ude4e\ud835\ude43\ud835\ude4a\ud835\ude4f \ud83d\udcc8\ud83d\ude80",
+        "resolved_id": 3561125744,
+        "added_at": "2026-08-14T05:52:57.455133"
+      },
+      "-1002096914318": {
+        "target": "-1002096914318",
+        "title": "\ud83d\udd25TASHAN WIN PREDICTION \ud83d\udd25",
+        "resolved_id": 2096914318,
+        "added_at": "2026-08-14T05:57:26.622842"
+      }
+    }
+  },
+  "autovc": {
+    "1211354021": {
+      "-1004374194935": {
+        "target": "-1004374194935",
+        "title": "ASHU \u2764\ufe0f\u200d\ud83d\udd25",
+        "resolved_id": 4374194935,
+        "phones": [
+          "+918826627393"
+        ],
+        "dm_payload": "__SAVED_FORWARD__:2",
+        "enabled": false,
+        "run_count": 2,
+        "created_at": "2026-08-06T10:42:08.043395",
+        "last_run": "2026-08-06T12:30:32.786535"
+      },
+      "-1003918901585": {
+        "target": "-1003918901585",
+        "title": "\ud835\udde0\ud835\udde2\ud835\udde1\ud835\udde8 \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc \ud835\udde1\ud835\udde8\ud835\udde0\ud835\uddd5\ud835\uddd8\ud835\udde5 \ud835\uddde\ud835\udddc\ud835\udde1\ud835\uddda",
+        "resolved_id": 3918901585,
+        "phones": [
+          "+918826627393"
+        ],
+        "dm_payload": "__SAVED_FORWARD__:2",
+        "enabled": true,
+        "run_count": 3,
+        "created_at": "2026-08-09T05:01:33.151793",
+        "last_run": "2026-08-09T09:32:38.358386"
+      }
+    },
+    "8953644381": {
+      "-1003932002031": {
+        "target": "-1003932002031",
+        "title": "\ud835\ude42\ud835\ude67\ud835\ude64\ud835\ude6c \ud835\ude52\ud835\ude5e\ud835\ude69\ud835\ude5d \ud835\ude4d\ud835\ude56\ud835\ude5d\ud835\ude5e",
+        "resolved_id": 3932002031,
+        "phones": [
+          "+12076145689"
+        ],
+        "dm_payload": "__SAVED_FORWARD__:2",
+        "enabled": false,
+        "run_count": 0,
+        "created_at": "2026-08-13T06:33:09.362248"
+      },
+      "-1003783266449": {
+        "target": "-1003783266449",
+        "title": "\ud835\udde6\ud835\udddc\ud835\uddd7\ud835\uddd7\ud835\udddb\ud835\uddd4\ud835\udde5\ud835\udde7\ud835\udddb \ud835\uddd5\ud835\udddb\ud835\uddd4\ud835\udddc\ud835\uddec\ud835\uddd4 \ud83d\udcb8",
+        "resolved_id": 3783266449,
+        "phones": [
+          "+12076145689"
+        ],
+        "dm_payload": "__SAVED_FORWARD__:2",
+        "enabled": false,
+        "run_count": 1,
+        "created_at": "2026-08-13T07:11:27.472130"
+      },
+      "-1003900727764": {
+        "target": "-1003900727764",
+        "title": "!! \ud835\udc18\ud835\udc00\ud835\udc00\ud835\udc11 \ud835\udc0d\ud835\udc0e\ud835\udc01\ud835\udc08\ud835\udc0d !!",
+        "resolved_id": 3900727764,
+        "phones": [
+          "+12076145689"
+        ],
+        "dm_payload": "__SAVED_FORWARD__:2",
+        "enabled": false,
+        "run_count": 1,
+        "created_at": "2026-08-13T07:14:46.498067"
+      },
+      "-1002257828809": {
+        "target": "-1002257828809",
+        "title": "EARN WITH AKASH",
+        "resolved_id": 2257828809,
+        "phones": [
+          "+12076145689"
+        ],
+        "dm_payload": "__SAVED_FORWARD__:2",
+        "enabled": false,
+        "run_count": 0,
+        "created_at": "2026-08-13T07:51:32.774937"
+      }
+    }
+  },
+  "settings": {},
+  "subscriptions": {
+    "1211354021": {
+      "user_id": 1211354021,
+      "package": "10",
+      "price": 1299,
+      "accounts_limit": 10,
+      "start_date": "2026-08-08T07:44:22.447794",
+      "end_date": "2026-09-07T07:44:22.447794",
+      "active": true,
+      "created_by": 8015937475,
+      "months": 1
+    },
+    "8953644381": {
+      "user_id": 8953644381,
+      "package": "10",
+      "price": 1299,
+      "accounts_limit": 10,
+      "start_date": "2026-08-13T06:12:49.017193",
+      "end_date": "2026-09-12T06:12:49.017193",
+      "active": true,
+      "created_by": 8015937475,
+      "months": 1
+    }
+  },
+  "blocked_usernames": {
+    "1211354021": [
+      "monu_helperr"
+    ],
+    "8953644381": [
+      "bmtbhai89",
+      "jahir123khan",
+      "team_aura7",
+      "yaarwinofficialpanel",
+      "moneytalks_02",
+      "officialzoya1",
+      "salmanking2727",
+      "the_rocky_01",
+      "dreammoney77",
+      "kingsurehot01",
+      "8792977986",
+      "captain0_0004",
+      "numberpredictorminato",
+      "giftcodedunga",
+      "gamemastter2",
+      "rollarcoastar",
+      "shanky123xyz",
+      "vip_manager1313",
+      "siddharthsingh333",
+      "expertpro00",
+      "alonetrader2005",
+      "adityabhai85",
+      "zackbhai11",
+      "senior00ss",
+      "kanhaiyasupportj",
+      "https://jaiclub.club/#/register?invitationcode=742815541808",
+      "monu_helpe1"
+    ]
+  }
+}
