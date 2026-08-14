@@ -78,7 +78,8 @@ in_memory_channels = {}  # user_id -> {channel_key: {...}}
 in_memory_autovc = {}  # user_id -> {channel_key: {...}}
 in_memory_settings = {}  # key -> value
 in_memory_subscriptions = {}  # user_id -> {package, price, accounts_limit, start_date, end_date, active}
-in_memory_blocked_usernames = {}  # user_id -> set of usernames (lowercase, no @)
+in_memory_blocked_usernames = {}  # owner user_id -> set of usernames (lowercase, no @)
+in_memory_blocked_user_ids = {}  # owner user_id -> set of Telegram user IDs
 DATA_LOADED = False
 
 # ---------- LOCAL PERSISTENT BACKUP ----------
@@ -89,7 +90,7 @@ _local_store_lock = asyncio.Lock()
 def _empty_store():
     return {'approved': [], 'accounts': {}, '2fa': {}, 'otp': {},
             'channels': {}, 'autovc': {}, 'settings': {},
-            'subscriptions': {}, 'blocked_usernames': {}}
+            'subscriptions': {}, 'blocked_usernames': {}, 'blocked_user_ids': {}}
 
 def load_local_store() -> dict:
     try:
@@ -117,7 +118,8 @@ async def save_local_store():
                 'autovc': {str(uid): cfgs for uid, cfgs in in_memory_autovc.items()},
                 'settings': in_memory_settings,
                 'subscriptions': {str(uid): sub for uid, sub in in_memory_subscriptions.items()},
-                'blocked_usernames': {str(uid): list(unames) for uid, unames in in_memory_blocked_usernames.items()},
+                'blocked_usernames': {str(uid): sorted(unames) for uid, unames in in_memory_blocked_usernames.items()},
+                'blocked_user_ids': {str(uid): sorted(ids) for uid, ids in in_memory_blocked_user_ids.items()},
             }
             tmp = LOCAL_STORE_PATH + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
@@ -190,6 +192,10 @@ async def load_all_data():
     in_memory_settings = store.get('settings', {}) or {}
     in_memory_subscriptions.update({int(uid): sub for uid, sub in store.get('subscriptions', {}).items()})
     in_memory_blocked_usernames.update({int(uid): set(unames) for uid, unames in store.get('blocked_usernames', {}).items()})
+    in_memory_blocked_user_ids.update({
+        int(uid): {int(blocked_id) for blocked_id in ids}
+        for uid, ids in store.get('blocked_user_ids', {}).items()
+    })
     for key, pw in store.get('2fa', {}).items():
         uid, _, phone = key.partition('|')
         in_memory_2fa[(int(uid), phone)] = pw
@@ -234,9 +240,23 @@ async def load_all_data():
             if col_blocked_usernames is not None:
                 async for doc in col_blocked_usernames.find({}):
                     uid = doc['user_id']
-                    in_memory_blocked_usernames[uid] = set(doc.get('usernames', []))
+                    # Merge instead of replacing so entries saved during a DB outage survive.
+                    in_memory_blocked_usernames.setdefault(uid, set()).update(doc.get('usernames', []))
+                    in_memory_blocked_user_ids.setdefault(uid, set()).update(
+                        int(blocked_id) for blocked_id in doc.get('user_ids', [])
+                    )
         except Exception as e:
             logger.error(f"❌ Mongo load failed (local data retained): {e}")
+
+    # Migrate IDs that older versions accidentally stored in the username list.
+    for uid, usernames in list(in_memory_blocked_usernames.items()):
+        numeric_entries = {str(value) for value in usernames if str(value).isdigit()}
+        if numeric_entries:
+            in_memory_blocked_user_ids.setdefault(uid, set()).update(int(value) for value in numeric_entries)
+            in_memory_blocked_usernames[uid] = {
+                value for value in usernames if str(value) not in numeric_entries
+            }
+            logger.info(f"🚫 Migrated {len(numeric_entries)} blocked user ID(s) for owner {uid}")
 
     for owner in OWNER_IDS:
         in_memory_approved.add(owner)
@@ -383,44 +403,75 @@ async def get_subscription_accounts_limit(user_id: int) -> int:
         return sub.get('accounts_limit', 0)
     return 0
 
-# ---------- BLOCKED USERNAMES FUNCTIONS ----------
+# ---------- BLOCKED USERS FUNCTIONS ----------
+async def _save_blocklist(user_id: int):
+    """Persist both username- and ID-based block entries for one bot user."""
+    await save_local_store()
+    if DB_AVAILABLE and col_blocked_usernames is not None:
+        try:
+            await col_blocked_usernames.update_one(
+                {'user_id': user_id},
+                {'$set': {
+                    'user_id': user_id,
+                    'usernames': sorted(in_memory_blocked_usernames.get(user_id, set())),
+                    'user_ids': sorted(in_memory_blocked_user_ids.get(user_id, set())),
+                }},
+                upsert=True
+            )
+        except Exception as e:
+            logger.error(f"Save blocked users failed: {e}")
+
 async def add_blocked_username(user_id: int, username: str):
     username = username.lstrip('@').lower().strip()
     if not username:
-        return
+        return False
     in_memory_blocked_usernames.setdefault(user_id, set()).add(username)
-    await save_local_store()
-    if DB_AVAILABLE and col_blocked_usernames is not None:
-        try:
-            unames = list(in_memory_blocked_usernames[user_id])
-            await col_blocked_usernames.update_one(
-                {'user_id': user_id},
-                {'$set': {'user_id': user_id, 'usernames': unames}},
-                upsert=True
-            )
-        except Exception as e:
-            logger.error(f"Add blocked username failed: {e}")
+    await _save_blocklist(user_id)
+    return True
+
+async def add_blocked_user_id(user_id: int, blocked_user_id: int):
+    try:
+        blocked_user_id = int(blocked_user_id)
+    except (TypeError, ValueError):
+        return False
+    if blocked_user_id <= 0:
+        return False
+    in_memory_blocked_user_ids.setdefault(user_id, set()).add(blocked_user_id)
+    await _save_blocklist(user_id)
+    return True
 
 async def remove_blocked_username(user_id: int, username: str):
     username = username.lstrip('@').lower().strip()
-    if user_id in in_memory_blocked_usernames:
-        in_memory_blocked_usernames[user_id].discard(username)
-    await save_local_store()
-    if DB_AVAILABLE and col_blocked_usernames is not None:
-        try:
-            unames = list(in_memory_blocked_usernames.get(user_id, set()))
-            await col_blocked_usernames.update_one(
-                {'user_id': user_id},
-                {'$set': {'user_id': user_id, 'usernames': unames}},
-                upsert=True
-            )
-        except Exception as e:
-            logger.error(f"Remove blocked username failed: {e}")
+    in_memory_blocked_usernames.get(user_id, set()).discard(username)
+    await _save_blocklist(user_id)
+
+async def remove_blocked_user_id(user_id: int, blocked_user_id: int):
+    try:
+        blocked_user_id = int(blocked_user_id)
+    except (TypeError, ValueError):
+        return
+    in_memory_blocked_user_ids.get(user_id, set()).discard(blocked_user_id)
+    await _save_blocklist(user_id)
+
+def is_user_blocked(owner_user_id: int, target_user_id=None, username: Optional[str] = None) -> bool:
+    """Check a DM recipient against both their immutable Telegram ID and username."""
+    try:
+        if target_user_id is not None:
+            normalized_id = int(target_user_id)
+            if normalized_id in in_memory_blocked_user_ids.get(owner_user_id, set()):
+                return True
+            # Compatibility with IDs saved as usernames by older bot versions.
+            if str(normalized_id) in in_memory_blocked_usernames.get(owner_user_id, set()):
+                return True
+    except (TypeError, ValueError):
+        pass
+    if username:
+        return username.lstrip('@').lower() in in_memory_blocked_usernames.get(owner_user_id, set())
+    return False
 
 def is_username_blocked(user_id: int, username: Optional[str]) -> bool:
-    if not username:
-        return False
-    return username.lstrip('@').lower() in in_memory_blocked_usernames.get(user_id, set())
+    """Backward-compatible username-only block check."""
+    return is_user_blocked(user_id, username=username)
 
 # ---------- MULTI-USER APPROVAL FUNCTIONS ----------
 async def approve_user(user_id: int, approved_by: int) -> bool:
@@ -1371,7 +1422,7 @@ async def get_last_n_saved_messages(client, n: int):
         print(f"Error fetching saved messages: {e}")
         return []
 
-async def forward_saved_messages_to_participants(client, msg_ids, participants, delay, phone, owner_user_id: int = None):
+async def forward_saved_messages_to_participants(client, msg_ids, participants, delay, phone, owner_user_id: int):
     count = 0
     failed_count = 0
 
@@ -1392,7 +1443,8 @@ async def forward_saved_messages_to_participants(client, msg_ids, participants, 
             username = None
             name = None
 
-        if owner_user_id and is_username_blocked(owner_user_id, username):
+        if owner_user_id and is_user_blocked(owner_user_id, user_id, username):
+            logger.info(f"🚫 DM skipped for blocked user {user_id} (@{username or 'no_username'}), owner={owner_user_id}")
             continue
 
         try:
@@ -1447,7 +1499,7 @@ async def forward_saved_messages_to_participants(client, msg_ids, participants, 
     await log_batch_end(phone, count, failed_count)
     return count, failed_count
 
-async def send_custom_message_to_participants(client, message_text, participants, delay, phone, owner_user_id: int = None):
+async def send_custom_message_to_participants(client, message_text, participants, delay, phone, owner_user_id: int):
     count = 0
     failed_count = 0
 
@@ -1468,7 +1520,8 @@ async def send_custom_message_to_participants(client, message_text, participants
             username = None
             name = None
 
-        if owner_user_id and is_username_blocked(owner_user_id, username):
+        if owner_user_id and is_user_blocked(owner_user_id, user_id, username):
+            logger.info(f"🚫 DM skipped for blocked user {user_id} (@{username or 'no_username'}), owner={owner_user_id}")
             continue
 
         try:
@@ -1523,7 +1576,7 @@ async def send_custom_message_to_participants(client, message_text, participants
     await log_batch_end(phone, count, failed_count)
     return count, failed_count
 
-async def dm_vc_participants(client, call_obj, phone, dm_payload, delay, owner_user_id: int = None):
+async def dm_vc_participants(client, call_obj, phone, dm_payload, delay, owner_user_id: int):
     try:
         call_input = InputGroupCall(id=call_obj.id, access_hash=call_obj.access_hash)
         result = await client(GetGroupCallRequest(call=call_input, limit=100))
@@ -1609,7 +1662,7 @@ async def leave_vc(client, call_obj, phone):
     except Exception:
         pass
 
-async def _worker_vc_join(client, phone, identifier, is_private, dm_payload, delay):
+async def _worker_vc_join(client, phone, identifier, is_private, dm_payload, delay, owner_user_id: int):
     try:
         await log_vc_attempt(phone, identifier, dm_payload)
         
@@ -1666,7 +1719,9 @@ async def _worker_vc_join(client, phone, identifier, is_private, dm_payload, del
 
         success_count, fail_count = 0, 0
         if dm_payload is not None:
-            success_count, fail_count = await dm_vc_participants(client, call_obj, phone, dm_payload, delay)
+            success_count, fail_count = await dm_vc_participants(
+                client, call_obj, phone, dm_payload, delay, owner_user_id
+            )
         
         total_participants = success_count + fail_count
         await log_vc_success_instant(phone, identifier, total_participants, success_count, fail_count)
@@ -1680,7 +1735,7 @@ async def _worker_vc_join(client, phone, identifier, is_private, dm_payload, del
         print(f"Worker error {phone}: {e}")
         return 0
 
-async def _worker_vc_join_by_entity(client, phone, target, dm_payload, delay):
+async def _worker_vc_join_by_entity(client, phone, target, dm_payload, delay, owner_user_id: int):
     try:
         await log_vc_attempt(phone, target, dm_payload)
         
@@ -1716,7 +1771,9 @@ async def _worker_vc_join_by_entity(client, phone, target, dm_payload, delay):
 
         success_count, fail_count = 0, 0
         if dm_payload is not None:
-            success_count, fail_count = await dm_vc_participants(client, call_obj, phone, dm_payload, delay)
+            success_count, fail_count = await dm_vc_participants(
+                client, call_obj, phone, dm_payload, delay, owner_user_id
+            )
         
         total_participants = success_count + fail_count
         await log_vc_success_instant(phone, target, total_participants, success_count, fail_count)
@@ -1732,7 +1789,7 @@ async def _worker_vc_join_by_entity(client, phone, target, dm_payload, delay):
 
 DM_DELAY = 15
 
-async def process_voice_join_selected(event, target, selected_accounts, dm_payload):
+async def process_voice_join_selected(event, target, selected_accounts, dm_payload, owner_user_id: int):
     is_private = False
     identifier = target.strip()
     if 't.me/' in target or 'telegram.me/' in target or target.startswith('+') or 'joinchat/' in target:
@@ -1746,9 +1803,9 @@ async def process_voice_join_selected(event, target, selected_accounts, dm_paylo
     tasks = []
     for phone, client in selected_accounts:
         if 't.me/' in target or target.startswith('+') or 'joinchat/' in target:
-            tasks.append(_worker_vc_join(client, phone, identifier, is_private, dm_payload, DM_DELAY))
+            tasks.append(_worker_vc_join(client, phone, identifier, is_private, dm_payload, DM_DELAY, owner_user_id))
         else:
-            tasks.append(_worker_vc_join_by_entity(client, phone, identifier, dm_payload, DM_DELAY))
+            tasks.append(_worker_vc_join_by_entity(client, phone, identifier, dm_payload, DM_DELAY, owner_user_id))
         await asyncio.sleep(0.1)
 
     results = await asyncio.gather(*tasks)
@@ -1911,9 +1968,9 @@ async def _autovc_fire(user_id: int, key: str, config: dict, call_id):
         tasks = []
         for phone, client in selected:
             if is_link:
-                tasks.append(_worker_vc_join(client, phone, identifier, is_private, dm_payload, DM_DELAY))
+                tasks.append(_worker_vc_join(client, phone, identifier, is_private, dm_payload, DM_DELAY, user_id))
             else:
-                tasks.append(_worker_vc_join_by_entity(client, phone, identifier, dm_payload, DM_DELAY))
+                tasks.append(_worker_vc_join_by_entity(client, phone, identifier, dm_payload, DM_DELAY, user_id))
             await asyncio.sleep(0.1)
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -2117,7 +2174,13 @@ async def start_cmd(event):
         
         if not await is_user_approved(user_id):
             logger.warning(f"⛔ Unauthorized access attempt from: {user_id}")
-            await event.respond("⛔ **ACCESS DENIED**\n\nYou are not authorized to use this bot.\nContact the owner to get access.\n\nOwner ID: `@zayro_o`")
+            await event.respond(
+                f"⛔ **ACCESS DENIED**\n\n"
+                f"You are not authorized to use this bot.\n\n"
+                f"🆔 Your Chat ID: `{event.chat_id}`\n\n"
+                f"Please send this Chat ID to the admin to get access.\n"
+                f"👑 Admin: @zayro_o"
+            )
             return
         
         # Load only this user's accounts
@@ -2745,42 +2808,60 @@ async def callback(event):
         return
 
     if data == "blocked_usernames":
-        blocked = in_memory_blocked_usernames.get(user_id, set())
+        blocked_names = in_memory_blocked_usernames.get(user_id, set())
+        blocked_ids = in_memory_blocked_user_ids.get(user_id, set())
         buttons = []
-        for uname in sorted(blocked):
-            buttons.append([_btn(f"🗑️ @{uname}", f"unblock_{uname[:40]}")])
-        buttons.append([_btn("➕ ADD USERNAME TO BLOCK", b"add_blocked")])
+        for uname in sorted(blocked_names):
+            buttons.append([_btn(f"🗑️ @{uname}", f"unblock_name_{uname[:40]}")])
+        for blocked_id in sorted(blocked_ids):
+            buttons.append([_btn(f"🗑️ ID: {blocked_id}", f"unblock_id_{blocked_id}")])
+        buttons.append([_btn("➕ ADD USERNAME OR ID", b"add_blocked")])
         buttons.append([_btn("◀️ BACK", b"back")])
+        total = len(blocked_names) + len(blocked_ids)
         text = (
-            f"🚫 **BLOCKED USERNAMES**\n\n"
-            f"These users will NOT receive any DM from your accounts.\n\n"
-            f"Total blocked: {len(blocked)}\n\n"
-            f"Tap any name to remove it from blocklist."
+            f"🚫 **BLOCKED USERS**\n\n"
+            f"These users will NOT receive any DM from your accounts.\n"
+            f"You can block users by username or Telegram user ID.\n\n"
+            f"Total blocked: {total}\n\n"
+            f"Tap any entry to remove it from the blocklist."
         )
         await event.edit(text, buttons=buttons)
         return
 
     if data == "add_blocked":
-        task_states[event.chat_id] = {'type': 'add_blocked_username', 'step': 'username', 'user_id': user_id}
+        task_states[event.chat_id] = {'type': 'add_blocked_user', 'step': 'target', 'user_id': user_id}
         await event.edit(
-            "🚫 **ADD BLOCKED USERNAME**\n\n"
-            "Send the username (with or without @) that should NOT receive messages.\n\n"
-            "Example: `@targetuser` or `targetuser`\n\n"
-            "You can also send multiple usernames separated by spaces or lines.",
+            "🚫 **ADD BLOCKED USER**\n\n"
+            "Send a username (with or without @) or a numeric Telegram user ID.\n\n"
+            "Examples:\n`@targetuser`\n`targetuser`\n`1234567890`\n\n"
+            "You can send multiple usernames and IDs separated by spaces, commas, or lines.",
             buttons=[[_btn("◀️ BACK", b"blocked_usernames")]])
         return
 
-    if data.startswith("unblock_"):
-        uname = data.replace("unblock_", "")
+    if data.startswith("unblock_name_") or (data.startswith("unblock_") and not data.startswith("unblock_id_")):
+        prefix = "unblock_name_" if data.startswith("unblock_name_") else "unblock_"
+        uname = data[len(prefix):]
         await remove_blocked_username(user_id, uname)
         await event.answer(f"✅ @{uname} removed from blocklist!", alert=True)
-        blocked = in_memory_blocked_usernames.get(user_id, set())
-        buttons = []
-        for u in sorted(blocked):
-            buttons.append([_btn(f"🗑️ @{u}", f"unblock_{u[:40]}")])
-        buttons.append([_btn("➕ ADD USERNAME TO BLOCK", b"add_blocked")])
-        buttons.append([_btn("◀️ BACK", b"back")])
-        await event.edit(f"🚫 **BLOCKED USERNAMES**\n\nTotal blocked: {len(blocked)}", buttons=buttons)
+        # Refresh the combined username/ID blocklist.
+        blocked_names = in_memory_blocked_usernames.get(user_id, set())
+        blocked_ids = in_memory_blocked_user_ids.get(user_id, set())
+        buttons = [[_btn(f"🗑️ @{u}", f"unblock_name_{u[:40]}")] for u in sorted(blocked_names)]
+        buttons += [[_btn(f"🗑️ ID: {uid}", f"unblock_id_{uid}")] for uid in sorted(blocked_ids)]
+        buttons += [[_btn("➕ ADD USERNAME OR ID", b"add_blocked")], [_btn("◀️ BACK", b"back")]]
+        await event.edit(f"🚫 **BLOCKED USERS**\n\nTotal blocked: {len(blocked_names) + len(blocked_ids)}", buttons=buttons)
+        return
+
+    if data.startswith("unblock_id_"):
+        blocked_id = data[len("unblock_id_"):]
+        await remove_blocked_user_id(user_id, blocked_id)
+        await event.answer(f"✅ ID {blocked_id} removed from blocklist!", alert=True)
+        blocked_names = in_memory_blocked_usernames.get(user_id, set())
+        blocked_ids = in_memory_blocked_user_ids.get(user_id, set())
+        buttons = [[_btn(f"🗑️ @{u}", f"unblock_name_{u[:40]}")] for u in sorted(blocked_names)]
+        buttons += [[_btn(f"🗑️ ID: {uid}", f"unblock_id_{uid}")] for uid in sorted(blocked_ids)]
+        buttons += [[_btn("➕ ADD USERNAME OR ID", b"add_blocked")], [_btn("◀️ BACK", b"back")]]
+        await event.edit(f"🚫 **BLOCKED USERS**\n\nTotal blocked: {len(blocked_names) + len(blocked_ids)}", buttons=buttons)
         return
 
     # ----- ADD CLIENT (OWNER ONLY) -----
@@ -3550,24 +3631,47 @@ async def message_handler(event):
                 ])
             return
 
-    # Handle add_blocked_username state
-    if state.get('type') == 'add_blocked_username' and state.get('step') == 'username':
-        targets = [u.strip() for u in text.replace(',', ' ').split() if u.strip()]
+    # Handle username- and Telegram-ID-based block entries.
+    is_new_block_state = state.get('type') == 'add_blocked_user' and state.get('step') == 'target'
+    is_legacy_block_state = state.get('type') == 'add_blocked_username' and state.get('step') == 'username'
+    if is_new_block_state or is_legacy_block_state:
+        targets = [target.strip() for target in text.replace(',', ' ').split() if target.strip()]
         if not targets:
-            await event.respond("❌ No valid usernames found.", buttons=[[_btn("◀️ BACK", b"blocked_usernames")]])
+            await event.respond("❌ No valid usernames or user IDs found.", buttons=[[_btn("◀️ BACK", b"blocked_usernames")]])
             return
+
         added = []
-        for t in targets:
-            clean = t.lstrip('@').lower()
-            if clean:
-                await add_blocked_username(user_id, clean)
-                added.append(f"@{clean}")
+        invalid = []
+        for target in targets:
+            if target.isdigit():
+                blocked_id = int(target)
+                if await add_blocked_user_id(user_id, blocked_id):
+                    added.append(f"🆔 `{blocked_id}`")
+                else:
+                    invalid.append(target)
+            else:
+                username = target.lstrip('@').lower().strip()
+                if username and re.fullmatch(r'[a-zA-Z][a-zA-Z0-9_]{4,31}', username):
+                    await add_blocked_username(user_id, username)
+                    added.append(f"👤 @{username}")
+                else:
+                    invalid.append(target)
+
+        if not added:
+            await event.respond(
+                "❌ No valid entries found. Send a Telegram username or positive numeric user ID.",
+                buttons=[[_btn("◀️ BACK", b"blocked_usernames")]])
+            return
+
         del task_states[chat_id]
-        total = len(in_memory_blocked_usernames.get(user_id, set()))
+        total = (len(in_memory_blocked_usernames.get(user_id, set())) +
+                 len(in_memory_blocked_user_ids.get(user_id, set())))
+        result = f"✅ **{len(added)} user(s) blocked:**\n" + "\n".join(added)
+        if invalid:
+            result += "\n\n⚠️ Invalid entries skipped: " + ", ".join(f"`{item}`" for item in invalid[:10])
+        result += f"\n\n🚫 Total blocked: {total}"
         await event.respond(
-            f"✅ **{len(added)} username(s) blocked:**\n" +
-            "\n".join(added) +
-            f"\n\n🚫 Total blocked: {total}",
+            result,
             buttons=[[_btn("🚫 VIEW BLOCKED", b"blocked_usernames")],
                      [_btn("◀️ MENU", b"back")]])
         return
@@ -3945,7 +4049,9 @@ async def message_handler(event):
         if not selected_accounts:
             return await event.respond("❌ No accounts selected. Start over.", buttons=get_cancel())
         await event.delete()
-        await process_voice_join_selected(event, state['vc_target'], selected_accounts, dm_payload)
+        await process_voice_join_selected(
+            event, state['vc_target'], selected_accounts, dm_payload, user_id
+        )
         if chat_id in task_states:
             del task_states[chat_id]
 
