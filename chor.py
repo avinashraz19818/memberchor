@@ -248,6 +248,16 @@ async def load_all_data():
         except Exception as e:
             logger.error(f"❌ Mongo load failed (local data retained): {e}")
 
+    # Migrate IDs that older versions accidentally stored in the username list.
+    for uid, usernames in list(in_memory_blocked_usernames.items()):
+        numeric_entries = {str(value) for value in usernames if str(value).isdigit()}
+        if numeric_entries:
+            in_memory_blocked_user_ids.setdefault(uid, set()).update(int(value) for value in numeric_entries)
+            in_memory_blocked_usernames[uid] = {
+                value for value in usernames if str(value) not in numeric_entries
+            }
+            logger.info(f"🚫 Migrated {len(numeric_entries)} blocked user ID(s) for owner {uid}")
+
     for owner in OWNER_IDS:
         in_memory_approved.add(owner)
 
@@ -446,8 +456,13 @@ async def remove_blocked_user_id(user_id: int, blocked_user_id: int):
 def is_user_blocked(owner_user_id: int, target_user_id=None, username: Optional[str] = None) -> bool:
     """Check a DM recipient against both their immutable Telegram ID and username."""
     try:
-        if target_user_id is not None and int(target_user_id) in in_memory_blocked_user_ids.get(owner_user_id, set()):
-            return True
+        if target_user_id is not None:
+            normalized_id = int(target_user_id)
+            if normalized_id in in_memory_blocked_user_ids.get(owner_user_id, set()):
+                return True
+            # Compatibility with IDs saved as usernames by older bot versions.
+            if str(normalized_id) in in_memory_blocked_usernames.get(owner_user_id, set()):
+                return True
     except (TypeError, ValueError):
         pass
     if username:
@@ -1407,7 +1422,7 @@ async def get_last_n_saved_messages(client, n: int):
         print(f"Error fetching saved messages: {e}")
         return []
 
-async def forward_saved_messages_to_participants(client, msg_ids, participants, delay, phone, owner_user_id: int = None):
+async def forward_saved_messages_to_participants(client, msg_ids, participants, delay, phone, owner_user_id: int):
     count = 0
     failed_count = 0
 
@@ -1429,6 +1444,7 @@ async def forward_saved_messages_to_participants(client, msg_ids, participants, 
             name = None
 
         if owner_user_id and is_user_blocked(owner_user_id, user_id, username):
+            logger.info(f"🚫 DM skipped for blocked user {user_id} (@{username or 'no_username'}), owner={owner_user_id}")
             continue
 
         try:
@@ -1483,7 +1499,7 @@ async def forward_saved_messages_to_participants(client, msg_ids, participants, 
     await log_batch_end(phone, count, failed_count)
     return count, failed_count
 
-async def send_custom_message_to_participants(client, message_text, participants, delay, phone, owner_user_id: int = None):
+async def send_custom_message_to_participants(client, message_text, participants, delay, phone, owner_user_id: int):
     count = 0
     failed_count = 0
 
@@ -1505,6 +1521,7 @@ async def send_custom_message_to_participants(client, message_text, participants
             name = None
 
         if owner_user_id and is_user_blocked(owner_user_id, user_id, username):
+            logger.info(f"🚫 DM skipped for blocked user {user_id} (@{username or 'no_username'}), owner={owner_user_id}")
             continue
 
         try:
@@ -1559,7 +1576,7 @@ async def send_custom_message_to_participants(client, message_text, participants
     await log_batch_end(phone, count, failed_count)
     return count, failed_count
 
-async def dm_vc_participants(client, call_obj, phone, dm_payload, delay, owner_user_id: int = None):
+async def dm_vc_participants(client, call_obj, phone, dm_payload, delay, owner_user_id: int):
     try:
         call_input = InputGroupCall(id=call_obj.id, access_hash=call_obj.access_hash)
         result = await client(GetGroupCallRequest(call=call_input, limit=100))
@@ -1645,7 +1662,7 @@ async def leave_vc(client, call_obj, phone):
     except Exception:
         pass
 
-async def _worker_vc_join(client, phone, identifier, is_private, dm_payload, delay):
+async def _worker_vc_join(client, phone, identifier, is_private, dm_payload, delay, owner_user_id: int):
     try:
         await log_vc_attempt(phone, identifier, dm_payload)
         
@@ -1702,7 +1719,9 @@ async def _worker_vc_join(client, phone, identifier, is_private, dm_payload, del
 
         success_count, fail_count = 0, 0
         if dm_payload is not None:
-            success_count, fail_count = await dm_vc_participants(client, call_obj, phone, dm_payload, delay)
+            success_count, fail_count = await dm_vc_participants(
+                client, call_obj, phone, dm_payload, delay, owner_user_id
+            )
         
         total_participants = success_count + fail_count
         await log_vc_success_instant(phone, identifier, total_participants, success_count, fail_count)
@@ -1716,7 +1735,7 @@ async def _worker_vc_join(client, phone, identifier, is_private, dm_payload, del
         print(f"Worker error {phone}: {e}")
         return 0
 
-async def _worker_vc_join_by_entity(client, phone, target, dm_payload, delay):
+async def _worker_vc_join_by_entity(client, phone, target, dm_payload, delay, owner_user_id: int):
     try:
         await log_vc_attempt(phone, target, dm_payload)
         
@@ -1752,7 +1771,9 @@ async def _worker_vc_join_by_entity(client, phone, target, dm_payload, delay):
 
         success_count, fail_count = 0, 0
         if dm_payload is not None:
-            success_count, fail_count = await dm_vc_participants(client, call_obj, phone, dm_payload, delay)
+            success_count, fail_count = await dm_vc_participants(
+                client, call_obj, phone, dm_payload, delay, owner_user_id
+            )
         
         total_participants = success_count + fail_count
         await log_vc_success_instant(phone, target, total_participants, success_count, fail_count)
@@ -1768,7 +1789,7 @@ async def _worker_vc_join_by_entity(client, phone, target, dm_payload, delay):
 
 DM_DELAY = 15
 
-async def process_voice_join_selected(event, target, selected_accounts, dm_payload):
+async def process_voice_join_selected(event, target, selected_accounts, dm_payload, owner_user_id: int):
     is_private = False
     identifier = target.strip()
     if 't.me/' in target or 'telegram.me/' in target or target.startswith('+') or 'joinchat/' in target:
@@ -1782,9 +1803,9 @@ async def process_voice_join_selected(event, target, selected_accounts, dm_paylo
     tasks = []
     for phone, client in selected_accounts:
         if 't.me/' in target or target.startswith('+') or 'joinchat/' in target:
-            tasks.append(_worker_vc_join(client, phone, identifier, is_private, dm_payload, DM_DELAY))
+            tasks.append(_worker_vc_join(client, phone, identifier, is_private, dm_payload, DM_DELAY, owner_user_id))
         else:
-            tasks.append(_worker_vc_join_by_entity(client, phone, identifier, dm_payload, DM_DELAY))
+            tasks.append(_worker_vc_join_by_entity(client, phone, identifier, dm_payload, DM_DELAY, owner_user_id))
         await asyncio.sleep(0.1)
 
     results = await asyncio.gather(*tasks)
@@ -1947,9 +1968,9 @@ async def _autovc_fire(user_id: int, key: str, config: dict, call_id):
         tasks = []
         for phone, client in selected:
             if is_link:
-                tasks.append(_worker_vc_join(client, phone, identifier, is_private, dm_payload, DM_DELAY))
+                tasks.append(_worker_vc_join(client, phone, identifier, is_private, dm_payload, DM_DELAY, user_id))
             else:
-                tasks.append(_worker_vc_join_by_entity(client, phone, identifier, dm_payload, DM_DELAY))
+                tasks.append(_worker_vc_join_by_entity(client, phone, identifier, dm_payload, DM_DELAY, user_id))
             await asyncio.sleep(0.1)
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -4028,7 +4049,9 @@ async def message_handler(event):
         if not selected_accounts:
             return await event.respond("❌ No accounts selected. Start over.", buttons=get_cancel())
         await event.delete()
-        await process_voice_join_selected(event, state['vc_target'], selected_accounts, dm_payload)
+        await process_voice_join_selected(
+            event, state['vc_target'], selected_accounts, dm_payload, user_id
+        )
         if chat_id in task_states:
             del task_states[chat_id]
 
