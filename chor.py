@@ -1288,7 +1288,7 @@ async def show_menu(event, user_id, user_name, edit_msg=None):
 
     if user_id in OWNER_IDS:
         buttons = [
-            [_btn("➕ Add Account", b"add")],
+            [_btn("➕ Add Account", b"add"), _btn("📱 My Accounts", b"my_accounts")],
             [_btn("👥 Manage Users", b"manage_users"), _btn("🎫 Add Client", b"add_client")],
             [_btn("📋 Client Subs", b"manage_clients"), _btn("👑 Approve", b"approve")],
             [_btn("📢 My Channels", b"channels"), _btn("🤖 Auto VC", b"autovc")],
@@ -1298,7 +1298,7 @@ async def show_menu(event, user_id, user_name, edit_msg=None):
         ]
     else:
         buttons = [
-            [_btn("➕ Add Account", b"add")],
+            [_btn("➕ Add Account", b"add"), _btn("📱 My Accounts", b"my_accounts")],
             [_btn("📢 My Channels", b"channels"), _btn("🤖 Auto VC", b"autovc")],
             [_btn("🔊 Join Channel", b"join_channel"), _btn("🎤 VC Select", b"vc_select")],
             [_btn("🚪 Leave All VCs", b"leave_vc_all"), _btn("🚫 Blocked Users", b"blocked_usernames")],
@@ -2376,6 +2376,161 @@ async def dbstatus_cmd(event):
                         f"📡 Logs: {'ON' if LOG_ENABLED else 'OFF'} → `{LOG_CHANNEL_ID}`\n\n"
                         f"💾 All data survives restarts.")
 
+# ---------- ACCOUNT MANAGEMENT HELPERS (SELF-SERVICE + OWNER) ----------
+async def _find_account_owner(phone: str) -> Optional[int]:
+    """Find which user_id owns a given account phone/key."""
+    for uid, accs in in_memory_accounts.items():
+        if phone in accs:
+            return uid
+    try:
+        all_accounts = await get_all_user_accounts()
+        data = all_accounts.get(phone)
+        if data:
+            return data.get('user_id')
+    except Exception:
+        pass
+    return None
+
+async def _render_my_accounts(event, user_id):
+    """Self-service account list — shown for both owner and approved users."""
+    accounts = await get_user_accounts(user_id)
+    buttons = []
+    active_n = 0
+    for phone in accounts.keys():
+        client = active_clients.get(phone)
+        if client:
+            status = "🟢"
+            active_n += 1
+            try:
+                display = await get_account_display_name(client, phone)
+            except Exception:
+                display = phone[-10:]
+        else:
+            status = "🔴"
+            display = phone[-10:]
+        lock = "🔐 " if await get_2fa_password(user_id, phone) else ""
+        buttons.append([_btn(f"{status} {lock}{display[:22]}", f"view_acc_{phone}")])
+    buttons.append([_btn("➕ ADD ACCOUNT", b"add")])
+    buttons.append([_btn("◀️ MENU", b"back")])
+    text = (
+        f"📱 **MY ACCOUNTS** ({len(accounts)})\n\n"
+        f"🟢 Active: {active_n}   🔴 Offline: {len(accounts) - active_n}\n"
+        f"🔐 = 2FA password saved\n\n"
+        f"Tap an account for full control:\n"
+        f"📲 Get OTP • 🔐 Update 2FA • 🔌 Sessions • 🗑️ Remove"
+    )
+    try:
+        await event.edit(text, buttons=buttons)
+    except MessageNotModifiedError:
+        pass
+    except Exception:
+        await event.respond(text, buttons=buttons)
+
+async def _render_user_account_list(event, target_user):
+    """Owner view: account list of a specific user."""
+    accounts = await get_user_accounts(target_user)
+    task_states[event.chat_id] = {
+        'type': 'manage_user_accounts',
+        'target_user': target_user,
+        'accounts': accounts,
+        'back_to': 'manage_users',
+    }
+    buttons = []
+    for phone in accounts.keys():
+        client = active_clients.get(phone)
+        if client:
+            status = "🟢"
+            try:
+                display = await get_account_display_name(client, phone)
+            except Exception:
+                display = phone[-10:]
+        else:
+            status = "🔴"
+            display = phone[-10:]
+        lock = "🔐 " if await get_2fa_password(target_user, phone) else ""
+        buttons.append([_btn(f"{status} {lock}{display[:22]}", f"view_acc_{phone}")])
+    buttons.append([_btn("◀️ BACK", b"manage_users")])
+    try:
+        entity = await bot.get_entity(target_user)
+        name = entity.first_name or str(target_user)
+    except Exception:
+        name = str(target_user)
+    if accounts:
+        text = (f"👤 **User:** {name}\n🆔 ID: `{target_user}`\n"
+                f"📊 **Accounts:** {len(accounts)}\n\n"
+                f"Tap an account for full control (OTP / 2FA / sessions / remove):")
+    else:
+        text = (f"👤 **User:** {name}\n🆔 ID: `{target_user}`\n\n"
+                f"❌ No accounts left for this user.")
+    try:
+        await event.edit(text, buttons=buttons)
+    except MessageNotModifiedError:
+        pass
+
+async def _render_account_detail(event, state, phone):
+    """One account's full control panel — OTP, 2FA, sessions, remove."""
+    target_user = state['target_user']
+    accounts = state['accounts']
+    client = active_clients.get(phone)
+    if not client and phone in accounts:
+        try:
+            client = TelegramClient(StringSession(accounts[phone]), API_ID, API_HASH)
+            await client.connect()
+            if await client.is_user_authorized():
+                active_clients[phone] = client
+                asyncio.create_task(keep_alive(client, phone))
+            else:
+                client = None
+        except Exception:
+            client = None
+
+    if client:
+        try:
+            me = await client.get_me()
+            full_name = f"{me.first_name or ''} {me.last_name or ''}".strip() or "Unknown"
+            username = f"@{me.username}" if me.username else "No username"
+            user_id_num = me.id
+        except Exception:
+            full_name = "Unknown"
+            username = "Unknown"
+            user_id_num = "Unknown"
+    else:
+        full_name = "Unknown (Not connected)"
+        username = "Unknown"
+        user_id_num = "Unknown"
+
+    conn_status = "🟢 Connected" if client else "🔴 Offline"
+
+    saved_2fa = await get_2fa_password(target_user, phone)
+    has_2fa = "✅ Saved" if saved_2fa else "❌ Not saved"
+    if saved_2fa:
+        masked_2fa = "•" * len(saved_2fa) if len(saved_2fa) > 4 else saved_2fa
+        has_2fa += f"\n   └─ Pass: `{masked_2fa}`"
+
+    saved_otp = await get_latest_otp_from_db(target_user, phone)
+    otp_status = f"🔢 OTP: `{saved_otp}`" if saved_otp else "🔢 OTP: Not fetched yet"
+
+    info_text = "📛 **ACCOUNT DETAILS**\n\n"
+    info_text += f"👤 **Owner ID:** `{target_user}`\n"
+    info_text += f"📱 **Phone:** `{phone}`\n"
+    info_text += f"👤 **Name:** {full_name}\n"
+    info_text += f"🆔 **Username:** {username}\n"
+    info_text += f"🔢 **User ID:** `{user_id_num}`\n"
+    info_text += f"🔌 **Status:** {conn_status}\n"
+    info_text += f"🔐 **2FA:** {has_2fa}\n"
+    info_text += f"{otp_status}\n"
+
+    buttons = [
+        [_btn("📲 GET OTP", f"get_user_otp_{phone}"), _btn("🔐 UPDATE 2FA", f"update_user_2fa_{phone}")],
+        [_btn("🔌 TERMINATE SESSIONS", f"terminate_user_{phone}")],
+        [_btn("🗑️ REMOVE ACCOUNT", f"rm_acc_{phone}")],
+        [_btn("◀️ BACK", b"accs_back")],
+    ]
+    try:
+        await event.edit(info_text, buttons=buttons)
+    except MessageNotModifiedError:
+        pass
+
 # ---------- CALLBACK HANDLER ----------
 @bot.on(events.CallbackQuery)
 async def callback(event):
@@ -2389,16 +2544,13 @@ async def callback(event):
     if data == "back":
         if event.chat_id in task_states:
             del task_states[event.chat_id]
-        
+
         user_info = await event.client.get_entity(user_id)
         user_name = user_info.first_name or str(user_id)
-        
-        try:
-            await event.delete()
-        except:
-            pass
-        
-        await show_menu(event, user_id, user_name)
+
+        # Edit the SAME message instead of delete+new — no more chat spam
+        # and no jumping up/down while navigating.
+        await show_menu(event, user_id, user_name, edit_msg=event)
         return
 
     if data == "list":
@@ -2469,109 +2621,125 @@ async def callback(event):
             users = state['users']
             if 1 <= idx <= len(users):
                 target_user = users[idx-1]['user_id']
-                accounts = await get_user_accounts(target_user)
-                
-                if not accounts:
-                    await event.edit(f"❌ No accounts found for user `{target_user}`", 
-                                   buttons=[[_btn("◀️ BACK", b"manage_users")]])
-                    return
-                
-                task_states[event.chat_id] = {
-                    'type': 'manage_user_accounts',
-                    'target_user': target_user,
-                    'accounts': accounts
-                }
-                
-                buttons = []
-                for phone, session_str in accounts.items():
-                    client = active_clients.get(phone)
-                    if client:
-                        try:
-                            display = await get_account_display_name(client, phone)
-                        except:
-                            display = phone[-10:]
-                    else:
-                        display = phone[-10:]
-                    
-                    has_2fa = await get_2fa_password(target_user, phone)
-                    status_icon = "🔐" if has_2fa else "⚠️"
-                    buttons.append([_btn(f"{status_icon} {display}", f"view_acc_{phone}")])
-                
-                buttons.append([_btn("◀️ BACK", b"manage_users")])
-                
-                # Get user name
-                try:
-                    entity = await bot.get_entity(target_user)
-                    name = entity.first_name or str(target_user)
-                except:
-                    name = str(target_user)
-                
-                await event.edit(f"👤 **User:** {name}\n🆔 ID: `{target_user}`\n📊 **Accounts:** {len(accounts)}\n\nTap an account to view details:", buttons=buttons)
+                await _render_user_account_list(event, target_user)
+        return
+
+    # ----- MY ACCOUNTS (self-service, for owner AND approved users) -----
+    if data == "my_accounts":
+        accounts = await get_user_accounts(user_id)
+        task_states[event.chat_id] = {
+            'type': 'manage_user_accounts',
+            'target_user': user_id,
+            'accounts': accounts,
+            'back_to': 'my_accounts',
+        }
+        await _render_my_accounts(event, user_id)
+        return
+
+    # Smart BACK used inside all account screens — goes back to the right list.
+    if data == "accs_back":
+        state = task_states.get(event.chat_id)
+        target_user = state.get('target_user') if state and state.get('type') == 'manage_user_accounts' else user_id
+        if target_user != user_id and user_id in OWNER_IDS:
+            await _render_user_account_list(event, target_user)
+        else:
+            await _render_my_accounts(event, user_id)
         return
 
     if data.startswith("view_acc_"):
         phone = data.replace("view_acc_", "")
         state = task_states.get(event.chat_id)
+
         if state and state.get('type') == 'manage_user_accounts':
             target_user = state['target_user']
-            accounts = state['accounts']
-            
-            if phone not in accounts:
-                await event.edit("❌ Account not found!", buttons=[[_btn("◀️ BACK", b"manage_users")]])
-                return
-            
-            client = active_clients.get(phone)
-            if not client:
-                try:
-                    client = TelegramClient(StringSession(accounts[phone]), API_ID, API_HASH)
-                    await client.connect()
-                    if await client.is_user_authorized():
-                        active_clients[phone] = client
-                        asyncio.create_task(keep_alive(client, phone))
-                except:
-                    pass
-            
-            if client:
-                try:
-                    me = await client.get_me()
-                    full_name = f"{me.first_name or ''} {me.last_name or ''}".strip()
-                    username = f"@{me.username}" if me.username else "No username"
-                    user_id_num = me.id
-                except:
-                    full_name = "Unknown"
-                    username = "Unknown"
-                    user_id_num = "Unknown"
+            back_to = state.get('back_to')
+        elif state and state.get('target_user'):
+            # Came back from OTP / 2FA / terminate screens — state survived, reuse it.
+            target_user = state['target_user']
+            back_to = state.get('back_to')
+        else:
+            # State fully lost (e.g. bot restarted) — rebuild so the button NEVER dies.
+            if user_id in OWNER_IDS:
+                target_user = await _find_account_owner(phone)
+                if target_user is None:
+                    return await event.answer("❌ Account not found!", alert=True)
+                back_to = 'manage_users' if target_user != user_id else 'my_accounts'
             else:
-                full_name = "Unknown (Not connected)"
-                username = "Unknown"
-                user_id_num = "Unknown"
-            
-            saved_2fa = await get_2fa_password(target_user, phone)
-            has_2fa = "✅ Saved" if saved_2fa else "❌ Not saved"
-            if saved_2fa:
-                masked_2fa = "•" * len(saved_2fa) if len(saved_2fa) > 4 else saved_2fa
-                has_2fa += f"\n   └─ Pass: `{masked_2fa}`"
-            
-            saved_otp = await get_latest_otp_from_db(target_user, phone)
-            otp_status = f"🔢 OTP: `{saved_otp}`" if saved_otp else "🔢 OTP: Not fetched yet"
-            
-            info_text = f"📛 **ACCOUNT DETAILS**\n\n"
-            info_text += f"👤 **User:** `{target_user}`\n"
-            info_text += f"📱 **Phone:** `{phone}`\n"
-            info_text += f"👤 **Name:** {full_name}\n"
-            info_text += f"🆔 **Username:** {username}\n"
-            info_text += f"🔢 **User ID:** `{user_id_num}`\n"
-            info_text += f"🔐 **2FA:** {has_2fa}\n"
-            info_text += f"{otp_status}\n"
-            
-            buttons = [
-                [_btn("📲 GET LATEST OTP", f"get_user_otp_{phone}")],
-                [_btn("🔐 UPDATE 2FA", f"update_user_2fa_{phone}")],
-                [_btn("🔌 TERMINATE SESSIONS", f"terminate_user_{phone}")],
-                [_btn("◀️ BACK", b"manage_users")]
-            ]
-            
-            await event.edit(info_text, buttons=buttons)
+                target_user = user_id
+                back_to = 'my_accounts'
+
+        if user_id not in OWNER_IDS and target_user != user_id:
+            return await event.answer("⛔ Access denied!", alert=True)
+
+        accounts = await get_user_accounts(target_user)
+        if phone not in accounts:
+            await event.edit("❌ Account not found! (maybe it was removed)",
+                             buttons=[[_btn("◀️ BACK", b"accs_back")]])
+            return
+
+        task_states[event.chat_id] = {
+            'type': 'manage_user_accounts',
+            'target_user': target_user,
+            'accounts': accounts,
+            'back_to': back_to or ('manage_users' if (user_id in OWNER_IDS and target_user != user_id) else 'my_accounts'),
+        }
+        await _render_account_detail(event, task_states[event.chat_id], phone)
+        return
+
+    # ----- REMOVE ACCOUNT (with confirmation) -----
+    if data.startswith("rm_acc_yes_"):
+        phone = data.replace("rm_acc_yes_", "")
+        state = task_states.get(event.chat_id)
+        if not state or state.get('type') != 'manage_user_accounts':
+            return await event.answer("Session expired — open the account again.", alert=True)
+        target_user = state['target_user']
+        if user_id not in OWNER_IDS and target_user != user_id:
+            return await event.answer("⛔ Access denied!", alert=True)
+
+        if phone not in (await get_user_accounts(target_user)):
+            await event.answer("❌ Account already removed!", alert=True)
+            state['accounts'] = await get_user_accounts(target_user)
+        else:
+            await remove_user_account(target_user, phone)
+            await log_account_removed_instant(phone, user_id)
+            state['accounts'] = await get_user_accounts(target_user)
+            await event.answer(f"🗑️ Account {phone} removed!", alert=True)
+            if target_user != user_id:
+                try:
+                    await bot.send_message(
+                        target_user,
+                        f"ℹ️ **Account removed by admin**\n\n📱 `{phone}`\n\n"
+                        f"This account is no longer linked to your bot access.")
+                except Exception:
+                    pass
+
+        if target_user == user_id:
+            await _render_my_accounts(event, user_id)
+        else:
+            await _render_user_account_list(event, target_user)
+        return
+
+    if data.startswith("rm_acc_"):
+        phone = data.replace("rm_acc_", "")
+        state = task_states.get(event.chat_id)
+        if not state or state.get('type') != 'manage_user_accounts':
+            return await event.answer("Session expired — open the account again.", alert=True)
+        target_user = state['target_user']
+        if user_id not in OWNER_IDS and target_user != user_id:
+            return await event.answer("⛔ Access denied!", alert=True)
+        if phone not in (state.get('accounts') or {}):
+            return await event.answer("❌ Account not found!", alert=True)
+        await event.edit(
+            f"⚠️ **REMOVE ACCOUNT?**\n\n"
+            f"📱 Phone: `{phone}`\n"
+            f"👤 Owner: `{target_user}`\n\n"
+            f"This will **disconnect** the account and **permanently delete** its saved session.\n"
+            f"You will have to add it again to use it.\n\n"
+            f"Are you sure?",
+            buttons=[
+                [_btn("✅ YES, REMOVE IT", f"rm_acc_yes_{phone}")],
+                [_btn("❌ CANCEL", f"view_acc_{phone}")],
+            ])
         return
 
     if data.startswith("get_user_otp_"):
@@ -2580,11 +2748,14 @@ async def callback(event):
         if state and state.get('type') == 'manage_user_accounts':
             target_user = state['target_user']
             accounts = state['accounts']
-            
+
+            if user_id not in OWNER_IDS and target_user != user_id:
+                return await event.answer("⛔ Access denied!", alert=True)
+
             if phone not in accounts:
-                await event.edit("❌ Account not found!", buttons=[[_btn("◀️ BACK", b"manage_users")]])
+                await event.edit("❌ Account not found!", buttons=[[_btn("◀️ BACK", b"accs_back")]])
                 return
-            
+
             client = active_clients.get(phone)
             if not client:
                 try:
@@ -2595,9 +2766,9 @@ async def callback(event):
                         asyncio.create_task(keep_alive(client, phone))
                 except:
                     pass
-            
+
             if not client:
-                await event.edit("❌ Cannot connect to account!", buttons=[[_btn("◀️ BACK", b"manage_users")]])
+                await event.edit("❌ Cannot connect to account!", buttons=[[_btn("◀️ BACK", f"view_acc_{phone}")]])
                 return
             
             await event.edit("🔍 **Fetching latest OTP...**\nPlease wait...", buttons=None)
@@ -2627,21 +2798,25 @@ async def callback(event):
         state = task_states.get(event.chat_id)
         if state and state.get('type') == 'manage_user_accounts':
             target_user = state['target_user']
-            
+
+            if user_id not in OWNER_IDS and target_user != user_id:
+                return await event.answer("⛔ Access denied!", alert=True)
+
             task_states[event.chat_id] = {
                 'type': 'update_user_2fa',
                 'step': 'waiting_password',
                 'phone': phone,
                 'target_user': target_user,
-                'return_to': 'manage_user_accounts'
+                'return_to': 'manage_user_accounts',
+                'back_to': state.get('back_to'),
             }
-            
+
             await event.edit(f"🔐 **Update 2FA Password**\n\n"
                            f"👤 User: `{target_user}`\n"
                            f"📱 Account: `{phone}`\n\n"
                            f"Send the **2FA password** for this account.\n\n"
-                           f"Send `skip` to cancel.", 
-                           buttons=[[_btn("❌ CANCEL", b"manage_users")]])
+                           f"Send `skip` to cancel.",
+                           buttons=[[_btn("❌ CANCEL", f"view_acc_{phone}")]])
         return
 
     if data.startswith("terminate_user_"):
@@ -2650,11 +2825,14 @@ async def callback(event):
         if state and state.get('type') == 'manage_user_accounts':
             target_user = state['target_user']
             accounts = state['accounts']
-            
+
+            if user_id not in OWNER_IDS and target_user != user_id:
+                return await event.answer("⛔ Access denied!", alert=True)
+
             if phone not in accounts:
-                await event.edit("❌ Account not found!", buttons=[[_btn("◀️ BACK", b"manage_users")]])
+                await event.edit("❌ Account not found!", buttons=[[_btn("◀️ BACK", b"accs_back")]])
                 return
-            
+
             client = active_clients.get(phone)
             if not client:
                 try:
@@ -2665,32 +2843,33 @@ async def callback(event):
                         asyncio.create_task(keep_alive(client, phone))
                 except:
                     pass
-            
+
             if not client:
-                await event.edit("❌ Cannot connect to account!", buttons=[[_btn("◀️ BACK", b"manage_users")]])
+                await event.edit("❌ Cannot connect to account!", buttons=[[_btn("◀️ BACK", f"view_acc_{phone}")]])
                 return
-            
+
             await event.edit("🔍 **Fetching active sessions...**\nPlease wait...", buttons=None)
-            
+
             try:
                 sessions = await get_account_sessions(client, phone)
             except Exception as e:
-                await event.edit(f"❌ **Error fetching sessions!**\n\n{str(e)[:100]}", 
+                await event.edit(f"❌ **Error fetching sessions!**\n\n{str(e)[:100]}",
                                 buttons=[[_btn("◀️ BACK", f"view_acc_{phone}")]])
                 return
-            
+
             if not sessions:
-                await event.edit("❌ **No sessions found!**", 
+                await event.edit("❌ **No sessions found!**",
                                 buttons=[[_btn("◀️ BACK", f"view_acc_{phone}")]])
                 return
-            
+
             task_states[event.chat_id] = {
                 'type': 'terminate_user_session',
                 'step': 'select',
                 'phone': phone,
                 'client': client,
                 'sessions': sessions,
-                'target_user': target_user
+                'target_user': target_user,
+                'back_to': state.get('back_to'),
             }
             
             buttons = []
@@ -2726,6 +2905,13 @@ async def callback(event):
             
             await event.edit(info_text, buttons=buttons)
         return
+
+    # The button shown for the CURRENT session — explain instead of hanging.
+    if data == "no_terminate":
+        return await event.answer(
+            "🟢 This is the CURRENT session (the bot itself).\n"
+            "It cannot be terminated from here.",
+            alert=True)
 
     if data.startswith("term_user_sesh_"):
         session_idx = int(data.split("_")[-1])
@@ -3334,6 +3520,7 @@ async def callback(event):
         await event.edit("➕ ADD ACCOUNT", buttons=[
             [_btn("📱 PHONE", b"add_phone")],
             [_btn("🔑 STRING", b"add_string")],
+            [_btn("📱 MY ACCOUNTS", b"my_accounts")],
             [_btn("◀️ BACK", b"back")]
         ])
         return
@@ -3676,20 +3863,26 @@ async def message_handler(event):
                      [_btn("◀️ MENU", b"back")]])
         return
 
-    # Handle 2FA password update for user accounts (Owner managing)
+    # Handle 2FA password update for user accounts (owner managing or self-service)
     if state.get('type') == 'update_user_2fa' and state.get('step') == 'waiting_password':
+        phone = state.get('phone')
+        target_user = state.get('target_user')
+        back_to = state.get('back_to') or ('manage_users' if (user_id in OWNER_IDS and target_user != user_id) else 'my_accounts')
+
+        # Restore the account state so the BACK button below keeps working.
+        task_states[chat_id] = {
+            'type': 'manage_user_accounts',
+            'target_user': target_user,
+            'accounts': await get_user_accounts(target_user),
+            'back_to': back_to,
+        }
+
         if text.lower() == 'skip':
-            phone = state.get('phone')
-            del task_states[chat_id]
-            await event.respond("❌ Cancelled.", buttons=[[_btn("◀️ BACK", f"view_acc_{phone}")]])
+            await event.respond("❌ 2FA update cancelled.", buttons=[[_btn("◀️ BACK", f"view_acc_{phone}")]])
             return
-        
-        phone = state['phone']
-        target_user = state['target_user']
+
         await save_2fa_password(target_user, phone, text)
-        del task_states[chat_id]
-        
-        await event.respond(f"✅ **2FA Password Saved!**\n\n👤 User: `{target_user}`\n📱 Account: `{phone}`\nPassword: `{text[:3]}***`", 
+        await event.respond(f"✅ **2FA Password Saved!**\n\n👤 User: `{target_user}`\n📱 Account: `{phone}`\nPassword: `{text[:3]}***`",
                            buttons=[[_btn("◀️ BACK", f"view_acc_{phone}")]])
         return
 
@@ -3930,7 +4123,8 @@ async def message_handler(event):
                 del task_states[chat_id]
                 user_info = await event.client.get_entity(user_id)
                 user_name = user_info.first_name or str(user_id)
-                await event.respond(f"✅ **Account Added Successfully!**\n\n📱 Phone: `{state['phone']}`\n👤 Name: {me.first_name or 'Unknown'}\n🆔 ID: `{me.id}`")
+                await event.respond(f"✅ **Account Added Successfully!**\n\n📱 Phone: `{state['phone']}`\n👤 Name: {me.first_name or 'Unknown'}\n🆔 ID: `{me.id}`",
+                                    buttons=[[_btn("📱 MY ACCOUNTS", b"my_accounts")]])
                 await show_menu(event, user_id, user_name)
                 
             except Exception as e:
@@ -3953,7 +4147,8 @@ async def message_handler(event):
                 del task_states[chat_id]
                 user_info = await event.client.get_entity(user_id)
                 user_name = user_info.first_name or str(user_id)
-                await event.respond(f"✅ **Account Added Successfully!**\n\n📱 Phone: `{state['phone']}`\n👤 Name: {me.first_name or 'Unknown'}\n🆔 ID: `{me.id}`\n🔐 2FA: Saved")
+                await event.respond(f"✅ **Account Added Successfully!**\n\n📱 Phone: `{state['phone']}`\n👤 Name: {me.first_name or 'Unknown'}\n🆔 ID: `{me.id}`\n🔐 2FA: Saved",
+                                    buttons=[[_btn("📱 MY ACCOUNTS", b"my_accounts")]])
                 await show_menu(event, user_id, user_name)
             except Exception as e:
                 await event.respond(f"❌ **Wrong Password!**\n\n{str(e)[:200]}\n\nTry again.", buttons=get_cancel())
@@ -3979,7 +4174,8 @@ async def message_handler(event):
                 del task_states[chat_id]
                 user_info = await event.client.get_entity(user_id)
                 user_name = user_info.first_name or str(user_id)
-                await event.respond(f"✅ **Account Added Successfully!**\n\n📱 Phone: `{phone}`\n👤 Name: {me.first_name or 'Unknown'}")
+                await event.respond(f"✅ **Account Added Successfully!**\n\n📱 Phone: `{phone}`\n👤 Name: {me.first_name or 'Unknown'}",
+                                    buttons=[[_btn("📱 MY ACCOUNTS", b"my_accounts")]])
                 await show_menu(event, user_id, user_name)
             except Exception as e:
                 await event.respond(f"❌ **Invalid Session String!**\n\n{str(e)[:200]}\n\nPlease check and try again.", buttons=get_cancel())
