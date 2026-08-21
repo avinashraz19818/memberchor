@@ -67,7 +67,20 @@ SUBSCRIPTION_PACKAGES = {
 }
 
 active_clients = {}
-task_states = {}
+
+# Pending flow states. Every state automatically carries an activity
+# timestamp (_ts) so stale flows can be expired — this stops the
+# "bot answers something on EVERY message" problem caused by forgotten
+# half-finished flows (e.g. user tapped ADD ACCOUNT hours ago and left).
+STATE_TTL = 900  # seconds of inactivity after which a pending flow dies
+
+class _StateStore(dict):
+    def __setitem__(self, key, value):
+        if isinstance(value, dict) and '_ts' not in value:
+            value['_ts'] = time.time()
+        super().__setitem__(key, value)
+
+task_states = _StateStore()
 
 # ---------- IN-MEMORY STORAGE ----------
 in_memory_approved = set()
@@ -80,6 +93,7 @@ in_memory_settings = {}  # key -> value
 in_memory_subscriptions = {}  # user_id -> {package, price, accounts_limit, start_date, end_date, active}
 in_memory_blocked_usernames = {}  # owner user_id -> set of usernames (lowercase, no @)
 in_memory_blocked_user_ids = {}  # owner user_id -> set of Telegram user IDs
+_approval_fail_cache = {}  # user_id -> timestamp of last failed approval check (saves DB hits)
 DATA_LOADED = False
 
 # ---------- LOCAL PERSISTENT BACKUP ----------
@@ -476,6 +490,7 @@ def is_username_blocked(user_id: int, username: Optional[str]) -> bool:
 # ---------- MULTI-USER APPROVAL FUNCTIONS ----------
 async def approve_user(user_id: int, approved_by: int) -> bool:
     in_memory_approved.add(user_id)
+    _approval_fail_cache.pop(user_id, None)
     await save_local_store()
 
     if DB_AVAILABLE and col_approved is not None:
@@ -522,10 +537,16 @@ async def unapprove_user(user_id: int) -> bool:
 async def is_user_approved(user_id: int) -> bool:
     if user_id in OWNER_IDS:
         return True
-    
+
     if user_id in in_memory_approved:
         return True
-    
+
+    # Negative cache — a stranger's every message must NOT become a MongoDB
+    # query. Re-check the DB at most once a minute per unknown user.
+    last = _approval_fail_cache.get(user_id)
+    if last and time.time() - last < 60:
+        return False
+
     if DB_AVAILABLE and col_approved is not None:
         try:
             doc = await col_approved.find_one({'user_id': user_id, 'is_approved': True})
@@ -534,7 +555,8 @@ async def is_user_approved(user_id: int) -> bool:
                 return True
         except Exception as e:
             logger.error(f"DB check failed: {e}")
-    
+
+    _approval_fail_cache[user_id] = time.time()
     return False
 
 async def get_approved_users() -> List[dict]:
@@ -2183,6 +2205,10 @@ async def start_cmd(event):
             )
             return
         
+        # /start = fresh beginning — drop any half-finished flow so it can't
+        # eat the user's next messages.
+        task_states.pop(event.chat_id, None)
+
         # Load only this user's accounts
         await start_saved_clients_for_user(user_id)
         
@@ -3749,16 +3775,37 @@ async def callback(event):
 # ---------- MESSAGE HANDLER ----------
 @bot.on(events.NewMessage)
 async def message_handler(event):
+    # Only private chats — never react to group/channel chatter.
+    if not event.is_private:
+        return
+
+    chat_id = event.chat_id
+    raw = (event.raw_text or '').strip()
+
+    # A real /command (like /start) cancels any leftover pending flow and is
+    # handled by its own command handler — never feed it into an old state.
+    # This kills the "❌ Invalid phone number!"-style errors users got when
+    # they sent /start while an old ADD ACCOUNT flow was still waiting.
+    if raw.startswith('/'):
+        task_states.pop(chat_id, None)
+        return
+
+    state = task_states.get(chat_id)
+    if state is None:
+        return
+
+    # Auto-expire forgotten flows so yesterday's half-done menu no longer
+    # swallows today's messages — no more reply-on-every-message spam.
+    if time.time() - state.get('_ts', time.time()) > STATE_TTL:
+        del task_states[chat_id]
+        return
+    state['_ts'] = time.time()
+
     user_id = event.sender_id
     if user_id not in OWNER_IDS and not await is_user_approved(user_id):
         return
 
-    chat_id = event.chat_id
-    if chat_id not in task_states:
-        return
-
-    state = task_states[chat_id]
-    text = event.raw_text.strip()
+    text = raw
 
     # Handle add_client state
     if state.get('type') == 'add_client':
