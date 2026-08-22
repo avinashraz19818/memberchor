@@ -1293,6 +1293,9 @@ async def show_menu(event, user_id, user_name, edit_msg=None):
     autovc_cfgs = await get_user_autovc(user_id)
     autovc_on = sum(1 for c in autovc_cfgs.values() if c.get('enabled'))
 
+    admin_hint = ("👑 ADMIN MODE: this is your user panel — the ADMIN PANEL\n"
+                  "button below opens the separate admin console. 👇\n\n") if user_id in OWNER_IDS else ""
+
     menu = (
         f"✨ WELCOME {user_name} ✨\n\n"
         f"🤖 VOICE MANAGER BOT\n"
@@ -1305,26 +1308,23 @@ async def show_menu(event, user_id, user_name, edit_msg=None):
         f"├ ⏲️ DM Delay: 15s (fixed)\n"
         f"├ 💾 Storage: {'MongoDB + Local' if DB_AVAILABLE else 'Local File'}\n"
         f"└ 🟢 Status: Online 24/7\n\n"
+        f"{admin_hint}"
         f"🎯 Select an option:\n"
     )
 
+    # The USER panel is IDENTICAL for everyone, owner included — every
+    # client feature (accounts, channels, Auto-VC, blocked users, ...)
+    # works for the admin too. The only difference: admins get one extra
+    # button that opens the SEPARATE admin panel, so admin tools and user
+    # tools never get mixed together.
+    buttons = [
+        [_btn("➕ Add Account", b"add"), _btn("📱 My Accounts", b"my_accounts")],
+        [_btn("📢 My Channels", b"channels"), _btn("🤖 Auto VC", b"autovc")],
+        [_btn("🔊 Join Channel", b"join_channel"), _btn("🎤 VC Select", b"vc_select")],
+        [_btn("🚪 Leave All VCs", b"leave_vc_all"), _btn("🚫 Blocked Users", b"blocked_usernames")],
+    ]
     if user_id in OWNER_IDS:
-        buttons = [
-            [_btn("➕ Add Account", b"add"), _btn("📱 My Accounts", b"my_accounts")],
-            [_btn("👥 Manage Users", b"manage_users"), _btn("🎫 Add Client", b"add_client")],
-            [_btn("📋 Client Subs", b"manage_clients"), _btn("👑 Approve", b"approve")],
-            [_btn("📢 My Channels", b"channels"), _btn("🤖 Auto VC", b"autovc")],
-            [_btn("🔊 Join Channel", b"join_channel"), _btn("🎤 VC Select", b"vc_select")],
-            [_btn("🚪 Leave All VCs", b"leave_vc_all"), _btn("📋 List", b"list")],
-            [_btn("⚙️ Log Settings", b"logsettings"), _btn("📊 Stats", b"stats")],
-        ]
-    else:
-        buttons = [
-            [_btn("➕ Add Account", b"add"), _btn("📱 My Accounts", b"my_accounts")],
-            [_btn("📢 My Channels", b"channels"), _btn("🤖 Auto VC", b"autovc")],
-            [_btn("🔊 Join Channel", b"join_channel"), _btn("🎤 VC Select", b"vc_select")],
-            [_btn("🚪 Leave All VCs", b"leave_vc_all"), _btn("🚫 Blocked Users", b"blocked_usernames")],
-        ]
+        buttons.append([_btn("👑 ADMIN PANEL", b"admin_panel")])
 
     if edit_msg:
         try:
@@ -1334,6 +1334,40 @@ async def show_menu(event, user_id, user_name, edit_msg=None):
             await event.respond(menu, buttons=buttons)
     else:
         await event.respond(menu, buttons=buttons)
+
+# ---------- ADMIN PANEL (OWNER ONLY) ----------
+# Everything admin-only lives here. The owner's own accounts/channels/etc.
+# stay in the normal user menu — the two never get mixed.
+async def _render_admin_panel(event, user_id):
+    users_with_accounts = await get_all_users_with_accounts()
+    approved = await get_approved_users()
+    total_accounts = sum(len(a) for a in in_memory_accounts.values())
+    active_subs = sum(1 for s in in_memory_subscriptions.values() if is_subscription_active(s))
+
+    text = (
+        "👑 **ADMIN PANEL**\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        f"👥 Users with accounts: {len(users_with_accounts)}\n"
+        f"✅ Approved users: {len(approved)}\n"
+        f"🎫 Active subscriptions: {active_subs}\n"
+        f"📱 Total accounts: {total_accounts}\n"
+        f"🟢 Connected now: {len(active_clients)}\n\n"
+        "All admin tools are here. Your own accounts,\n"
+        "channels & blocked list live in the USER menu."
+    )
+    buttons = [
+        [_btn("👥 Manage Users", b"manage_users"), _btn("🎫 Add Client", b"add_client")],
+        [_btn("📋 Client Subs", b"manage_clients"), _btn("👑 Approve", b"approve")],
+        [_btn("📋 Approved List", b"list"), _btn("📊 Stats", b"stats")],
+        [_btn("🚫 Blocked Users", b"blocked_usernames"), _btn("⚙️ Log Settings", b"logsettings")],
+        [_btn("◀️ USER MENU", b"back")],
+    ]
+    try:
+        await event.edit(text, buttons=buttons)
+    except MessageNotModifiedError:
+        pass
+    except Exception:
+        await event.respond(text, buttons=buttons)
 
 def get_cancel():
     return [[_btn("❌ BACK", b"back")]]
@@ -1510,11 +1544,8 @@ async def forward_saved_messages_to_participants(client, msg_ids, participants, 
                 message_preview=f"Forward {len(msg_ids)} messages"
             )
             print(f"Forward error: {e}")
-
-            try:
-                await client.send_message('@spambot', '/start')
-            except:
-                pass
+            # NOTE: the old auto-/start ping to @spambot on EVERY failed
+            # message is gone — it fired the spam-bot once per failure.
             failed_count += 1
             continue
 
@@ -1587,11 +1618,8 @@ async def send_custom_message_to_participants(client, message_text, participants
                 message_preview=message_text[:100]
             )
             print(f"Send error: {e}")
-
-            try:
-                await client.send_message('@spambot', '/start')
-            except:
-                pass
+            # NOTE: the old auto-/start ping to @spambot on EVERY failed
+            # message is gone — it fired the spam-bot once per failure.
             failed_count += 1
             continue
 
@@ -2579,6 +2607,16 @@ async def callback(event):
         await show_menu(event, user_id, user_name, edit_msg=event)
         return
 
+    # ----- ADMIN PANEL (OWNER ONLY — opens the separate admin console) -----
+    if data == "admin_panel":
+        if user_id not in OWNER_IDS:
+            return await event.answer("⛔ Owner only!", alert=True)
+        # Opening the panel = leaving whatever text-flow was pending,
+        # so an old state can never eat the admin's next message.
+        task_states.pop(event.chat_id, None)
+        await _render_admin_panel(event, user_id)
+        return
+
     if data == "list":
         if user_id not in OWNER_IDS:
             return await event.answer("⛔ Owner only!", alert=True)
@@ -2590,7 +2628,7 @@ async def callback(event):
             msg += f"{i}. `{u['user_id']}`\n"
         if len(users) > 10:
             msg += f"\n+ {len(users) - 10} more"
-        await event.edit(msg, buttons=[[_btn("◀️ BACK", b"back")]])
+        await event.edit(msg, buttons=[[_btn("◀️ ADMIN PANEL", b"admin_panel")]])
         return
 
     if data == "stats":
@@ -2600,13 +2638,13 @@ async def callback(event):
         today_joins_count = await get_today_joins()
         uptime = get_uptime()
         msg = f"📊 STATISTICS\n━━━━━━━━━━━━━━━━\n◎ Approved: {len(users)}\n◎ Accounts: {len(active_clients)}\n◎ Today Joins: {today_joins_count}\n◎ Uptime: {uptime}\n◎ Status: 24/7 ONLINE"
-        await event.edit(msg, buttons=[[_btn("◀️ BACK", b"back")]])
+        await event.edit(msg, buttons=[[_btn("◀️ ADMIN PANEL", b"admin_panel")]])
         return
 
     if data == "approve":
         if user_id not in OWNER_IDS:
             return await event.answer("⛔ Owner only!", alert=True)
-        await event.edit("👑 **APPROVE USER**\n━━━━━━━━━━━━━━━━\n\n**Commands:**\n`/sudo approve @username`\n`/sudo approve 123456`\n\n**Remove:**\n`/sudo1 unapprove @username`\n\n**List:**\n`/list`", buttons=[[_btn("◀️ BACK", b"back")]])
+        await event.edit("👑 **APPROVE USER**\n━━━━━━━━━━━━━━━━\n\n**Commands:**\n`/sudo approve @username`\n`/sudo approve 123456`\n\n**Remove:**\n`/sudo1 unapprove @username`\n\n**List:**\n`/list`", buttons=[[_btn("◀️ ADMIN PANEL", b"admin_panel")]])
         return
 
     # ----- MANAGE USERS (OWNER ONLY - Shows ALL users) -----
@@ -2618,7 +2656,7 @@ async def callback(event):
         users_with_accounts = await get_all_users_with_accounts()
         
         if not users_with_accounts:
-            await event.edit("❌ No users have accounts yet!", buttons=[[_btn("◀️ BACK", b"back")]])
+            await event.edit("❌ No users have accounts yet!", buttons=[[_btn("◀️ ADMIN PANEL", b"admin_panel")]])
             return
         
         task_states[event.chat_id] = {'type': 'manage_users', 'step': 'select_user', 'users': users_with_accounts}
@@ -2634,9 +2672,9 @@ async def callback(event):
             except:
                 name = str(uid)
             buttons.append([_btn(f"👤 {name[:20]} ({count} accounts)", f"view_user_{i}")])
-        
-        buttons.append([_btn("◀️ BACK", b"back")])
-        
+
+        buttons.append([_btn("◀️ ADMIN PANEL", b"admin_panel")])
+
         await event.edit("👥 **ALL USERS WITH ACCOUNTS**\n\nTap on a user to view their accounts:", buttons=buttons)
         return
 
@@ -3085,7 +3123,7 @@ async def callback(event):
             "🎫 **ADD CLIENT**\n\n"
             "Step 1/3: Send the **User ID** of the client.\n\n"
             "Example: `1234567890`",
-            buttons=[[_btn("◀️ BACK", b"back")]])
+            buttons=[[_btn("◀️ ADMIN PANEL", b"admin_panel")]])
         return
 
     if data.startswith("pkg_select_"):
@@ -3099,7 +3137,7 @@ async def callback(event):
                 "🎫 **CUSTOM PACKAGE**\n\n"
                 "Send the **price in ₹** for this client.\n\n"
                 "Example: `999`",
-                buttons=[[_btn("◀️ BACK", b"back")]])
+                buttons=[[_btn("◀️ ADMIN PANEL", b"admin_panel")]])
         else:
             pkg = SUBSCRIPTION_PACKAGES.get(pkg_key)
             if not pkg:
@@ -3119,7 +3157,7 @@ async def callback(event):
                 f"Confirm create subscription?",
                 buttons=[
                     [_btn("✅ CONFIRM", b"confirm_add_client")],
-                    [_btn("❌ CANCEL", b"back")]
+                    [_btn("❌ CANCEL", b"admin_panel")]
                 ])
         return
 
@@ -3152,7 +3190,7 @@ async def callback(event):
             f"👥 Account Limit: {accounts_limit}\n"
             f"📅 Expires: {end_str}\n\n"
             f"Client has been notified.",
-            buttons=[[_btn("◀️ BACK", b"back")]])
+            buttons=[[_btn("◀️ CLIENT SUBS", b"manage_clients")]])
 
         # Message to client
         try:
@@ -3177,7 +3215,7 @@ async def callback(event):
             return await event.answer("⛔ Owner only!", alert=True)
         subs = list(in_memory_subscriptions.items())
         if not subs:
-            await event.edit("❌ No client subscriptions found.", buttons=[[_btn("◀️ BACK", b"back")]])
+            await event.edit("❌ No client subscriptions found.", buttons=[[_btn("◀️ ADMIN PANEL", b"admin_panel")]])
             return
         buttons = []
         for cid, sub in subs:
@@ -3189,7 +3227,7 @@ async def callback(event):
                 cname = str(cid)
             limit = sub.get('accounts_limit', 0)
             buttons.append([_btn(f"{active_mark} {cname[:18]} ({limit} acc)", f"client_sub_{cid}")])
-        buttons.append([_btn("◀️ BACK", b"back")])
+        buttons.append([_btn("◀️ ADMIN PANEL", b"admin_panel")])
         await event.edit("👥 **CLIENT SUBSCRIPTIONS**\n\nTap a client to manage:", buttons=buttons)
         return
 
@@ -3341,7 +3379,7 @@ async def callback(event):
             [_btn("🔴 DISABLE LOGS" if LOG_ENABLED else "🟢 ENABLE LOGS", b"toggle_logs")],
             [_btn("📡 SET LOG CHANNEL", b"set_log_channel")],
             [_btn("🧪 SEND TEST LOG", b"test_log")],
-            [_btn("◀️ BACK", b"back")]
+            [_btn("◀️ ADMIN PANEL", b"admin_panel")]
         ]
         await event.edit(text, buttons=buttons)
         return
@@ -3358,7 +3396,7 @@ async def callback(event):
                 [_btn("🔴 DISABLE LOGS" if LOG_ENABLED else "🟢 ENABLE LOGS", b"toggle_logs")],
                 [_btn("📡 SET LOG CHANNEL", b"set_log_channel")],
                 [_btn("🧪 SEND TEST LOG", b"test_log")],
-                [_btn("◀️ BACK", b"back")]
+                [_btn("◀️ ADMIN PANEL", b"admin_panel")]
             ])
         return
 
@@ -3814,7 +3852,7 @@ async def message_handler(event):
             try:
                 client_id = int(raw)
             except ValueError:
-                await event.respond("❌ Invalid User ID. Send a numeric ID.", buttons=[[_btn("◀️ BACK", b"back")]])
+                await event.respond("❌ Invalid User ID. Send a numeric ID.", buttons=[[_btn("◀️ CANCEL", b"admin_panel")]])
                 return
             state['client_id'] = client_id
             state['step'] = 'select_package'
@@ -3822,7 +3860,7 @@ async def message_handler(event):
             for pkg_key, pkg in SUBSCRIPTION_PACKAGES.items():
                 buttons.append([_btn(f"• {pkg['name']} — ₹{pkg['price']}/mo", f"pkg_select_{pkg_key}")])
             buttons.append([_btn("🔧 CUSTOM PACKAGE", b"pkg_select_custom")])
-            buttons.append([_btn("❌ CANCEL", b"back")])
+            buttons.append([_btn("❌ CANCEL", b"admin_panel")])
             await event.respond(
                 f"🎫 **ADD CLIENT**\n\n"
                 f"👤 Client ID: `{client_id}`\n\n"
@@ -3832,7 +3870,7 @@ async def message_handler(event):
 
         if state.get('step') == 'custom_price':
             if not text.strip().isdigit():
-                await event.respond("❌ Send a valid price number (e.g. `999`).", buttons=[[_btn("◀️ BACK", b"back")]])
+                await event.respond("❌ Send a valid price number (e.g. `999`).", buttons=[[_btn("◀️ CANCEL", b"admin_panel")]])
                 return
             state['price'] = int(text.strip())
             state['step'] = 'custom_accounts'
@@ -3840,12 +3878,12 @@ async def message_handler(event):
                 f"🎫 **CUSTOM PACKAGE**\n\n"
                 f"Price set: ₹{state['price']}/month\n\n"
                 f"Now send the **account limit** number (e.g. `15`):",
-                buttons=[[_btn("❌ CANCEL", b"back")]])
+                buttons=[[_btn("❌ CANCEL", b"admin_panel")]])
             return
 
         if state.get('step') == 'custom_accounts':
             if not text.strip().isdigit():
-                await event.respond("❌ Send a valid number (e.g. `15`).", buttons=[[_btn("◀️ BACK", b"back")]])
+                await event.respond("❌ Send a valid number (e.g. `15`).", buttons=[[_btn("◀️ CANCEL", b"admin_panel")]])
                 return
             state['accounts_limit'] = int(text.strip())
             state['package'] = 'custom'
@@ -3861,7 +3899,7 @@ async def message_handler(event):
                 f"Confirm?",
                 buttons=[
                     [_btn("✅ CONFIRM", b"confirm_add_client")],
-                    [_btn("❌ CANCEL", b"back")]
+                    [_btn("❌ CANCEL", b"admin_panel")]
                 ])
             return
 
