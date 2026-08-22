@@ -1,4 +1,4 @@
 pyrogram>=2.0.0
 tgcrypto>=1.2.0
 ntgcalls>=1.0.0
-telethon>=1.36.0
+telethon>=1.44.0

@@ -9,6 +9,7 @@ import json
 import os
 from typing import List, Dict, Optional, Tuple
 from telethon import TelegramClient, events, Button
+from telethon.tl import types as _tl_types
 from telethon.sessions import StringSession
 from telethon.errors import (
     SessionPasswordNeededError,
@@ -2207,9 +2208,65 @@ def _to_smallcaps(text: str) -> str:
     parts = re.split(r'(`{1,3}[\s\S]*?`{1,3})', text)
     return ''.join(part if part.startswith('`') else part.translate(_SC_TRANS) for part in parts)
 
-def _btn(label: str, data) -> Button:
-    """Button.inline with automatic small caps label."""
-    return Button.inline(_to_smallcaps(label), data)
+# ---------- STYLED BUTTONS (color + premium-emoji icon) ----------
+# Telegram button styles (clients from Feb 9, 2026): deep blue = primary
+# action, green = positive/confirm, red = destructive. A premium custom
+# emoji can also ride on the button as its icon — here the leading unicode
+# emoji of every label is automatically upgraded to the premium icon (the
+# same document IDs already used in the message text). Older clients simply
+# ignore style/icon and show the plain button.
+_BTN_NEUTRAL_KEYS = ("BACK", "MENU", "SKIP", "◀", "⬅")
+_BTN_DANGER_KEYS = ("REMOVE", "DELETE", "TERMINAT", "BLOCK", "REVOK",
+                    "LEAVE ALL", "🗑", "🚫", "❌", "🔴")
+_BTN_SUCCESS_KEYS = ("CONFIRM", "YES", "DONE", "APPROVE", "✅", "➕", "SETUP",
+                     "ENABLE", "TURN ON", "NEXT", "GET OTP", "USE THIS",
+                     "START", "SELECT", "ADD")
+
+def _auto_btn_style(label: str) -> Optional[str]:
+    """Pick a button color for a label. None = neutral/transparent."""
+    first = label.lstrip()[:2]
+    u = label.upper()
+    # Status colors: 🟢 button = live/enable, 🔴 = offline/disable, ⚪ = neutral.
+    if first.startswith("🟢"):
+        return "success"
+    if first.startswith("🔴"):
+        return "danger"
+    if first.startswith("⚪") or any(k in u for k in _BTN_NEUTRAL_KEYS):
+        return None
+    if any(k in u for k in _BTN_DANGER_KEYS):
+        return "danger"
+    if any(k in u for k in _BTN_SUCCESS_KEYS):
+        return "success"
+    return "primary"
+
+def _btn(label: str, data, style: Optional[str] = None,
+         icon: Optional[int] = None) -> _tl_types.KeyboardButtonCallback:
+    """Styled inline button: auto color + premium-emoji icon + small caps."""
+    if isinstance(data, str):
+        data = data.encode()
+    if style is None:
+        style = _auto_btn_style(label)
+
+    text = label
+    if icon is None:
+        m = _EMOJI_RE.search(label)
+        if m and PREMIUM_EMOJI.get(m.group(0)):
+            icon = PREMIUM_EMOJI[m.group(0)]
+            stripped = (label[:m.start()] + label[m.end():]).strip()
+            if stripped:
+                # The premium icon replaces the unicode emoji on capable
+                # clients, so drop it from the text to avoid a duplicate.
+                text = stripped
+
+    btn_style = None
+    if style or icon:
+        btn_style = _tl_types.KeyboardButtonStyle(
+            bg_primary=(style == "primary"),
+            bg_danger=(style == "danger"),
+            bg_success=(style == "success"),
+            icon=icon,
+        )
+    return _tl_types.KeyboardButtonCallback(_to_smallcaps(text), data, style=btn_style)
 
 # ---------- COMMAND HANDLERS ----------
 @bot.on(events.NewMessage(pattern=re.compile(r'^/start($|\s.*)')))
